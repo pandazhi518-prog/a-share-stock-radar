@@ -29,7 +29,14 @@
         纯前端云端独立运行 · 持仓仅存浏览器 localStorage
       </span>
     </div>
-    <div class="flex items-center gap-3 text-xs">
+    <div class="flex items-center gap-2.5 text-xs">
+      <button id="alarmBellBtn" type="button" title="查看持仓 T0 报警监控" class="flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-200 hover:bg-slate-700">
+        <span id="alarmBellDot" class="h-2 w-2 rounded-full bg-slate-500"></span>
+        <span id="alarmBellText">T0报警 (0)</span>
+      </button>
+      <button id="alarmMuteBtn" type="button" title="切换报警提示音" class="rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-xs text-slate-200 hover:bg-slate-700">
+        🔊
+      </button>
       <span id="dataSourceBadge" class="rounded-full px-2.5 py-0.5 text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
         免密钥实时直连中...
       </span>
@@ -38,6 +45,15 @@
       </button>
     </div>
   </header>
+
+  <!-- Live T0 Alarm Trigger Banner -->
+  <div id="alarmActiveBanner" class="hidden shrink-0 flex items-center justify-between gap-3 border-b border-amber-500/50 bg-gradient-to-r from-amber-950/95 via-red-950/90 to-amber-950/95 px-4 py-2 text-xs">
+    <div id="alarmBannerMsg" class="flex items-center gap-2 font-semibold text-amber-200"></div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="alarmBannerJumpBtn" type="button" class="rounded bg-amber-500/25 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/40">查看该股</button>
+      <button id="alarmBannerCloseBtn" type="button" class="rounded border border-amber-500/30 px-2 py-1 text-[11px] text-amber-300 hover:bg-amber-500/20">已知晓</button>
+    </div>
+  </div>
 
   <!-- Main 3-Column Layout -->
   <div class="flex flex-1 min-h-0 overflow-hidden">
@@ -273,6 +289,47 @@
         </label>
 
         <div id="t0ResultBox" class="space-y-2.5 tabular-nums"></div>
+
+        <!-- Held-Stock T0 Buy/Sell Alarm Manager -->
+        <div class="rounded-xl border border-amber-500/35 bg-[#0e1525] p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-300">🔔 持仓 T0 买卖提醒报警</span>
+            <button id="reqNotifyBtn" type="button" class="rounded bg-slate-800 px-2 py-0.5 text-[10px] text-sky-400 hover:bg-slate-700">开启桌面通知</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-emerald-400 mb-1">低吸买入报警 (≤ 元)</label>
+              <input id="inpAlarmBuy" type="number" step="0.01" class="w-full rounded border border-slate-700 bg-[#0b0f19] px-2 py-1.5 text-xs tabular-nums focus:border-emerald-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-red-400 mb-1">高抛卖出报警 (≥ 元)</label>
+              <input id="inpAlarmSell" type="number" step="0.01" class="w-full rounded border border-slate-700 bg-[#0b0f19] px-2 py-1.5 text-xs tabular-nums focus:border-red-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="saveCurAlarmBtn" type="button" class="rounded-lg bg-amber-600/90 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-500">开启/更新本股报警</button>
+            <button id="autoSyncAllAlarmsBtn" type="button" class="rounded-lg border border-sky-500/40 bg-sky-500/10 py-1.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/20">一键开启全部持仓</button>
+          </div>
+
+          <div class="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
+            <span>每 10 秒自动盯盘所有已启用持仓股</span>
+            <button id="testAlarmBtn" type="button" class="text-amber-400 hover:underline">测试报警音</button>
+          </div>
+
+          <!-- Active T0 Alarm Rules List -->
+          <div id="alarmRulesList" class="space-y-1.5 max-h-40 overflow-y-auto pt-1"></div>
+
+          <!-- Triggered Alarm Log -->
+          <div id="alarmLogWrap" class="hidden border-t border-slate-800 pt-2 space-y-1">
+            <div class="flex items-center justify-between text-[10px] text-slate-400">
+              <span>最近报警记录</span>
+              <button id="clearAlarmLogBtn" type="button" class="text-slate-500 hover:text-slate-300">清空</button>
+            </div>
+            <div id="alarmLogList" class="space-y-1 max-h-28 overflow-y-auto text-[10px] tabular-nums"></div>
+          </div>
+        </div>
       </div>
     </aside>
   </div>
@@ -624,6 +681,8 @@
       PORTFOLIO: 'ashare_analyzer_portfolio_v1',
       WATCHLIST: 'ashare_analyzer_watchlist_v1',
       READ: 'ashare_analyzer_read_events_v1',
+      T0_ALARMS: 'ashare_analyzer_t0_alarms_v1',
+      ALARM_LOGS: 'ashare_analyzer_t0_alarm_logs_v1',
     };
     const DEFAULT_PORTFOLIO = [
       { code: '600519.SH', name: '贵州茅台', costPrice: 1580.0, shares: 100, buyDate: '2026-08-18' },
@@ -646,6 +705,11 @@
       portfolio: readLS(STORAGE.PORTFOLIO, DEFAULT_PORTFOLIO),
       watchlist: readLS(STORAGE.WATCHLIST, DEFAULT_WATCHLIST),
       readIds: new Set(readLS(STORAGE.READ, [])),
+      t0Alarms: readLS(STORAGE.T0_ALARMS, {}), // { [code]: { buyPrice, sellPrice, enabled, lastTriggeredSide, lastTriggeredAt } }
+      alarmLogs: readLS(STORAGE.ALARM_LOGS, []),
+      alarmMuted: false,
+      activeBannerCode: null,
+      latestT0: null,
       selectedCode: '600519.SH',
       sidebarTab: 'portfolio',
       radarTab: 'radar',
@@ -964,6 +1028,199 @@
       document.getElementById('longTermList').innerHTML = res.longPoints.map(p => `<li>${p}</li>`).join('');
     }
 
+    // =========================================================================
+    // 4. Held-Stock T0 Buy/Sell Alarm Engine (Audio + Desktop Notify + 10s Poll)
+    // =========================================================================
+    function playAlarmSound(side = 'buy') {
+      if (state.alarmMuted) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const freqs = side === 'buy' ? [660, 880, 1100] : [1046, 880, 1046, 1318];
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = side === 'buy' ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(f, ctx.currentTime + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + idx * 0.14 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.13);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.14);
+          osc.stop(ctx.currentTime + idx * 0.14 + 0.14);
+        });
+      } catch {}
+    }
+
+    function sendDesktopNotify(title, body) {
+      try {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification(title, { body });
+        }
+      } catch {}
+    }
+
+    function triggerT0Alarm(code, name, side, price, threshold, isTest = false) {
+      const sideText = side === 'buy' ? 'T0 低吸买入信号' : 'T0 高抛卖出信号';
+      const icon = side === 'buy' ? '🟢' : '🔴';
+      const timeStr = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      const msg = `${icon} ${isTest ? '[测试] ' : ''}${name} (${code}) 触发${sideText}：现价 ¥${price.toFixed(2)} ${side === 'buy' ? '≤' : '≥'} 设定价 ¥${threshold.toFixed(2)}`;
+
+      playAlarmSound(side);
+      sendDesktopNotify(`${icon} ${name} ${sideText}`, `现价 ¥${price.toFixed(2)}（设定阈值 ¥${threshold.toFixed(2)}）`);
+
+      // Show top flashing alarm banner
+      state.activeBannerCode = code;
+      const banner = document.getElementById('alarmActiveBanner');
+      document.getElementById('alarmBannerMsg').textContent = msg;
+      banner.classList.remove('hidden');
+
+      // Record in history log
+      state.alarmLogs.unshift({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        time: timeStr,
+        code,
+        name,
+        side,
+        price,
+        threshold,
+        isTest,
+      });
+      state.alarmLogs = state.alarmLogs.slice(0, 30);
+      writeLS(STORAGE.ALARM_LOGS, state.alarmLogs);
+      renderAlarmManager();
+      renderSidebar();
+    }
+
+    function evaluateT0Alarms() {
+      const now = Date.now();
+      const cooldownMs = 3 * 60 * 1000; // 3-minute cooldown per stock+side
+      let changed = false;
+      for (const [code, rule] of Object.entries(state.t0Alarms)) {
+        if (!rule || !rule.enabled) continue;
+        const snap = state.snapshots[code];
+        if (!snap || !snap.price) continue;
+        const px = snap.price;
+        const name = snap.name || state.portfolio.find(p => p.code === code)?.name || code;
+
+        if (rule.buyPrice > 0 && px <= rule.buyPrice) {
+          if (rule.lastTriggeredSide !== 'buy' || now - (rule.lastTriggeredAt || 0) > cooldownMs) {
+            rule.lastTriggeredSide = 'buy';
+            rule.lastTriggeredAt = now;
+            changed = true;
+            triggerT0Alarm(code, name, 'buy', px, rule.buyPrice);
+          }
+        } else if (rule.sellPrice > 0 && px >= rule.sellPrice) {
+          if (rule.lastTriggeredSide !== 'sell' || now - (rule.lastTriggeredAt || 0) > cooldownMs) {
+            rule.lastTriggeredSide = 'sell';
+            rule.lastTriggeredAt = now;
+            changed = true;
+            triggerT0Alarm(code, name, 'sell', px, rule.sellPrice);
+          }
+        } else if (rule.lastTriggeredSide && px > rule.buyPrice * 1.003 && px < rule.sellPrice * 0.997) {
+          // Reset trigger badge once price moves back inside channel
+          rule.lastTriggeredSide = null;
+          changed = true;
+        }
+      }
+      if (changed) {
+        writeLS(STORAGE.T0_ALARMS, state.t0Alarms);
+        renderSidebar();
+        renderAlarmManager();
+      }
+    }
+
+    async function pollT0AlarmPrices() {
+      const armedCodes = Object.entries(state.t0Alarms)
+        .filter(([, r]) => r && r.enabled)
+        .map(([c]) => c);
+      if (!armedCodes.length) return;
+      try {
+        const snaps = await fetchLiveSnapshots(armedCodes);
+        for (const s of snaps) state.snapshots[s.code] = s;
+        renderSidebar();
+        evaluateT0Alarms();
+      } catch {}
+    }
+
+    function renderAlarmManager() {
+      const entries = Object.entries(state.t0Alarms);
+      const armedCount = entries.filter(([, r]) => r && r.enabled).length;
+      const anyTriggered = entries.some(([, r]) => r && r.enabled && r.lastTriggeredSide);
+
+      document.getElementById('alarmBellText').textContent = `T0报警 (${armedCount})`;
+      const dot = document.getElementById('alarmBellDot');
+      dot.className = anyTriggered
+        ? 'h-2 w-2 rounded-full bg-red-500 animate-ping'
+        : armedCount > 0
+        ? 'h-2 w-2 rounded-full bg-emerald-400'
+        : 'h-2 w-2 rounded-full bg-slate-500';
+
+      const notifyBtn = document.getElementById('reqNotifyBtn');
+      if ('Notification' in window && Notification.permission === 'granted') {
+        notifyBtn.textContent = '✓ 桌面通知已开启';
+        notifyBtn.className = 'rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300';
+      }
+
+      const listEl = document.getElementById('alarmRulesList');
+      if (!entries.length) {
+        listEl.innerHTML = '<div class="rounded bg-[#0b0f19]/70 p-2 text-center text-[10px] text-slate-500">暂无已开启的持仓 T0 报警，点击上方按钮一键开启</div>';
+      } else {
+        listEl.innerHTML = entries.map(([code, r]) => {
+          const name = state.snapshots[code]?.name || state.portfolio.find(p => p.code === code)?.name || code;
+          const trigBadge = r.lastTriggeredSide === 'buy'
+            ? '<span class="rounded bg-emerald-500/25 px-1 text-[9px] font-bold text-emerald-300">触发买</span>'
+            : r.lastTriggeredSide === 'sell'
+            ? '<span class="rounded bg-red-500/25 px-1 text-[9px] font-bold text-red-300">触发卖</span>'
+            : '';
+          return `
+            <div class="flex items-center justify-between rounded-lg border border-slate-800 bg-[#0b0f19]/80 px-2 py-1.5 text-[10px] tabular-nums">
+              <button data-jump="${code}" class="alarm-jump text-left min-w-0 flex-1">
+                <div class="flex items-center gap-1">
+                  <span class="font-semibold text-slate-200 truncate">${name}</span>
+                  ${trigBadge}
+                </div>
+                <div class="text-slate-400">买≤<span class="text-emerald-400">${Number(r.buyPrice).toFixed(2)}</span> · 卖≥<span class="text-red-400">${Number(r.sellPrice).toFixed(2)}</span></div>
+              </button>
+              <div class="flex items-center gap-1.5 shrink-0 ml-1">
+                <button data-toggle-alarm="${code}" class="alarm-toggle rounded px-1.5 py-0.5 ${r.enabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-500'}">${r.enabled ? '监控中' : '已暂停'}</button>
+                <button data-del-alarm="${code}" class="alarm-del text-slate-500 hover:text-red-400" title="删除">✕</button>
+              </div>
+            </div>`;
+        }).join('');
+
+        listEl.querySelectorAll('.alarm-jump').forEach(b => b.onclick = () => selectStock(b.dataset.jump));
+        listEl.querySelectorAll('.alarm-toggle').forEach(b => b.onclick = () => {
+          const c = b.dataset.toggleAlarm;
+          if (state.t0Alarms[c]) {
+            state.t0Alarms[c].enabled = !state.t0Alarms[c].enabled;
+            writeLS(STORAGE.T0_ALARMS, state.t0Alarms);
+            renderAlarmManager(); renderSidebar();
+          }
+        });
+        listEl.querySelectorAll('.alarm-del').forEach(b => b.onclick = () => {
+          delete state.t0Alarms[b.dataset.delAlarm];
+          writeLS(STORAGE.T0_ALARMS, state.t0Alarms);
+          renderAlarmManager(); renderSidebar();
+        });
+      }
+
+      const logWrap = document.getElementById('alarmLogWrap');
+      const logList = document.getElementById('alarmLogList');
+      if (state.alarmLogs.length) {
+        logWrap.classList.remove('hidden');
+        logList.innerHTML = state.alarmLogs.slice(0, 8).map(l => `
+          <div class="flex items-center justify-between text-slate-300">
+            <span class="${l.side === 'buy' ? 'text-emerald-400' : 'text-red-400'}">${l.side === 'buy' ? '🟢买' : '🔴卖'} ${l.name} ¥${l.price.toFixed(2)}</span>
+            <span class="text-slate-500">${l.time}</span>
+          </div>`).join('');
+      } else {
+        logWrap.classList.add('hidden');
+      }
+    }
+
     function computeUnreadByCode() {
       const counts = {};
       const now = Date.now(), win = 14 * 86400000;
@@ -1020,12 +1277,21 @@
                <span>成本 ${it.costPrice.toFixed(2)} · ${it.shares}股${calcHoldingDays(it.buyDate) != null ? ` · ${calcHoldingDays(it.buyDate)}天` : ''}</span>
                <span class="${changeColor(px - it.costPrice)}">${px >= it.costPrice ? '+' : ''}${(((px - it.costPrice) / it.costPrice) * 100).toFixed(1)}%</span>
              </div>` : '';
+        const alarmRule = state.t0Alarms[it.code];
+        const alarmBadge = alarmRule?.enabled
+          ? (alarmRule.lastTriggeredSide === 'buy'
+              ? '<span class="rounded bg-emerald-500/25 px-1 py-0.5 text-[9px] font-bold text-emerald-300 animate-pulse">T0买!</span>'
+              : alarmRule.lastTriggeredSide === 'sell'
+              ? '<span class="rounded bg-red-500/25 px-1 py-0.5 text-[9px] font-bold text-red-300 animate-pulse">T0卖!</span>'
+              : '<span title="已开启 T0 价格报警监控" class="text-[10px] text-amber-400">🔔</span>')
+          : '';
         return `
           <div data-code="${it.code}" class="stock-row group cursor-pointer px-3 py-2.5 ${sel ? 'bg-sky-500/10 border-l-2 border-l-sky-400' : 'hover:bg-slate-800/50 border-l-2 border-l-transparent'}">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-1.5 min-w-0">
                 <span class="truncate text-sm font-semibold">${snap?.name || it.name}</span>
                 ${state.sidebarTab === 'watchlist' && heldSet.has(it.code) ? '<span class="rounded bg-sky-500/15 px-1 text-[10px] text-sky-400">持</span>' : ''}
+                ${alarmBadge}
                 ${dot}
               </div>
               <span class="text-sm font-semibold tabular-nums ${changeColor(chg)}">${px ? px.toFixed(2) : '--'}</span>
@@ -1329,6 +1595,15 @@
           </div>
         </div>`;
 
+      state.latestT0 = { buyPrice: fBuy, sellPrice: fSell };
+      const existingRule = state.t0Alarms[a.code];
+      const buyInp = document.getElementById('inpAlarmBuy');
+      const sellInp = document.getElementById('inpAlarmSell');
+      if (buyInp && (!buyInp.dataset.code || buyInp.dataset.code !== a.code)) {
+        buyInp.value = (existingRule?.buyPrice ?? fBuy).toFixed(2);
+        sellInp.value = (existingRule?.sellPrice ?? fSell).toFixed(2);
+        buyInp.dataset.code = a.code;
+      }
       updatePriceLines(cost, simNewCost, fBuy, fSell);
     }
 
@@ -1424,7 +1699,7 @@
         document.getElementById('inpTargetCost').value = ((cPrice + px) / 2).toFixed(2);
         document.getElementById('inpT0Shares').value = Math.max(100, Math.min(cShares, 500));
 
-        renderSidebar(); renderQuoteHeader(); renderRiskBanner(); renderAnalysisPanel(); renderCharts(); renderRadar();
+        renderSidebar(); renderQuoteHeader(); renderRiskBanner(); renderAnalysisPanel(); renderCharts(); renderRadar(); renderAlarmManager(); evaluateT0Alarms();
       } catch (err) {
         document.getElementById('quoteHeader').innerHTML = `<div class="text-xs text-red-400">拉取 ${norm} 实时数据失败，请点击右上角刷新重试。</div>`;
       }
@@ -1651,16 +1926,89 @@
     };
 
     document.getElementById('refreshBtn').onclick = () => { selectStock(state.selectedCode); refreshBatchData(); };
+
+    // T0 Alarm Controls
+    document.getElementById('alarmBellBtn').onclick = () => switchRightTool('t0');
+    document.getElementById('alarmMuteBtn').onclick = () => {
+      state.alarmMuted = !state.alarmMuted;
+      document.getElementById('alarmMuteBtn').textContent = state.alarmMuted ? '🔇' : '🔊';
+      showToast(state.alarmMuted ? '已静音 T0 报警提示音' : '已开启 T0 报警提示音');
+    };
+    document.getElementById('alarmBannerCloseBtn').onclick = () => document.getElementById('alarmActiveBanner').classList.add('hidden');
+    document.getElementById('alarmBannerJumpBtn').onclick = () => {
+      document.getElementById('alarmActiveBanner').classList.add('hidden');
+      if (state.activeBannerCode) { selectStock(state.activeBannerCode); switchRightTool('t0'); }
+    };
+    document.getElementById('reqNotifyBtn').onclick = async () => {
+      if (!('Notification' in window)) { showToast('当前浏览器不支持桌面通知'); return; }
+      const perm = await Notification.requestPermission();
+      renderAlarmManager();
+      showToast(perm === 'granted' ? '桌面通知权限已开启' : '未授予桌面通知权限，仍可使用页面声音与横幅报警');
+    };
+    document.getElementById('saveCurAlarmBtn').onclick = () => {
+      if (!state.analysis) return;
+      const buyPrice = parseFloat(document.getElementById('inpAlarmBuy').value);
+      const sellPrice = parseFloat(document.getElementById('inpAlarmSell').value);
+      if (!(buyPrice > 0) || !(sellPrice > 0) || buyPrice >= sellPrice) {
+        showToast('请确保低吸买入价 > 0 且低于高抛卖出价');
+        return;
+      }
+      state.t0Alarms[state.analysis.code] = {
+        buyPrice: Number(buyPrice.toFixed(2)),
+        sellPrice: Number(sellPrice.toFixed(2)),
+        enabled: true,
+        lastTriggeredSide: null,
+        lastTriggeredAt: 0,
+      };
+      writeLS(STORAGE.T0_ALARMS, state.t0Alarms);
+      renderAlarmManager(); renderSidebar(); evaluateT0Alarms();
+      showToast(`已开启 ${state.analysis.name} T0 报警（买≤¥${buyPrice.toFixed(2)} / 卖≥¥${sellPrice.toFixed(2)}）`);
+    };
+    document.getElementById('autoSyncAllAlarmsBtn').onclick = () => {
+      if (!state.portfolio.length) { showToast('当前暂无持仓股'); return; }
+      for (const p of state.portfolio) {
+        const snap = state.snapshots[p.code];
+        const px = snap?.price || p.costPrice;
+        if (!px) continue;
+        const isCur = state.analysis?.code === p.code && state.latestT0;
+        const spread = Math.max(px * 0.015, snap ? Math.abs((snap.high - snap.low) * 0.45) : px * 0.018);
+        const buyPrice = isCur ? state.latestT0.buyPrice : Number(Math.max(0.01, px - spread).toFixed(2));
+        const sellPrice = isCur ? state.latestT0.sellPrice : Number((px + spread).toFixed(2));
+        state.t0Alarms[p.code] = {
+          buyPrice, sellPrice, enabled: true, lastTriggeredSide: null, lastTriggeredAt: 0,
+        };
+      }
+      writeLS(STORAGE.T0_ALARMS, state.t0Alarms);
+      renderAlarmManager(); renderSidebar(); evaluateT0Alarms();
+      showToast(`已为全部 ${state.portfolio.length} 只持仓股开启 T0 实时盯盘报警`);
+    };
+    document.getElementById('testAlarmBtn').onclick = () => {
+      const a = state.analysis;
+      const code = a?.code || '600519.SH';
+      const name = a?.name || '贵州茅台';
+      const px = a?.snapshot.price || 1531.49;
+      const buyVal = parseFloat(document.getElementById('inpAlarmBuy').value) || px;
+      triggerT0Alarm(code, name, 'buy', px, buyVal, true);
+    };
+    document.getElementById('clearAlarmLogBtn').onclick = () => {
+      state.alarmLogs = [];
+      writeLS(STORAGE.ALARM_LOGS, []);
+      renderAlarmManager();
+    };
+
     window.addEventListener('resize', () => {
       if (state.charts.main) state.charts.main.applyOptions({ width: document.getElementById('mainChart').clientWidth });
       if (state.charts.sub) state.charts.sub.applyOptions({ width: document.getElementById('subChart').clientWidth });
     });
 
-    // Auto-refresh quotes every 30s
+    // Auto-refresh quotes every 30s & poll armed T0 alarms every 10s
     setInterval(() => refreshBatchData(), 30000);
+    setInterval(() => pollT0AlarmPrices(), 10000);
     (async () => {
+      renderAlarmManager();
       await refreshBatchData();
       await selectStock(state.selectedCode);
+      evaluateT0Alarms();
     })();
   </script>
 </body>
