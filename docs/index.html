@@ -125,13 +125,75 @@
     <aside class="w-80 shrink-0 flex flex-col border-l border-slate-800 bg-[#111827] overflow-y-auto">
       <div id="riskBanner" class="hidden border-b border-red-500/40 bg-gradient-to-r from-red-950/90 via-red-900/60 to-amber-950/70 p-3"></div>
 
-      <div class="grid grid-cols-2 border-b border-slate-800 bg-[#0d1322] p-1">
-        <button id="toolTabAddon" class="rounded-md py-2 text-xs font-semibold bg-slate-800 text-sky-400">补仓计算器</button>
-        <button id="toolTabT0" class="rounded-md py-2 text-xs font-semibold text-slate-400 hover:text-slate-200">做 T0 价格引擎</button>
+      <div class="grid grid-cols-3 border-b border-slate-800 bg-[#0d1322] p-1 gap-0.5">
+        <button id="toolTabAnalysis" class="rounded-md py-2 text-xs font-semibold bg-slate-800 text-emerald-400">个股分析</button>
+        <button id="toolTabAddon" class="rounded-md py-2 text-xs font-semibold text-slate-400 hover:text-slate-200">补仓计算</button>
+        <button id="toolTabT0" class="rounded-md py-2 text-xs font-semibold text-slate-400 hover:text-slate-200">做 T0 引擎</button>
+      </div>
+
+      <!-- Stock Analysis & Action Advice Panel -->
+      <div id="panelAnalysis" class="p-3.5 space-y-3">
+        <div id="analysisEmpty" class="text-center text-xs text-slate-400 py-8">正在结合持有时间、成本与日线数据生成分析...</div>
+        <div id="analysisBody" class="hidden space-y-3">
+          <!-- Action Verdict Card -->
+          <div id="analysisVerdictCard" class="rounded-xl border p-3 space-y-2"></div>
+
+          <!-- Holding Context (Buy Date + Days + Cost + 5Y Percentile) -->
+          <div class="rounded-lg border border-slate-800 bg-[#0e1525] p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-slate-300">持仓时间与成本诊断</span>
+              <span id="holdingDaysBadge" class="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-sky-400 tabular-nums">未建仓</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="inpBuyDate" class="text-[10px] text-slate-400 shrink-0">建仓日期</label>
+              <input id="inpBuyDate" type="date" class="flex-1 rounded border border-slate-700 bg-[#0b0f19] px-2 py-1 text-[11px] text-slate-100 tabular-nums focus:border-sky-500 focus:outline-none" />
+              <button id="saveBuyDateBtn" type="button" class="rounded bg-slate-800 px-2 py-1 text-[10px] text-sky-400 hover:bg-slate-700">更新</button>
+            </div>
+            <div id="holdingMetricsGrid" class="grid grid-cols-2 gap-2 pt-1 text-[11px] tabular-nums"></div>
+          </div>
+
+          <!-- Suggested Buy / Sell / Stop-Loss Prices -->
+          <div class="rounded-lg border border-slate-800 bg-[#0e1525] p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-slate-300">建议买卖价位参考</span>
+              <label class="flex items-center gap-1.5 text-[10px] text-emerald-300 cursor-pointer">
+                <input id="chkAdviceLines" type="checkbox" checked class="accent-emerald-500" />
+                画在 K 线
+              </label>
+            </div>
+            <div id="advicePricesGrid" class="grid grid-cols-3 gap-1.5 text-center tabular-nums"></div>
+            <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+              <button id="jumpAddonBtn" type="button" class="rounded-lg border border-sky-500/35 bg-sky-500/10 py-1.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/20">带入补仓测算 →</button>
+              <button id="jumpT0Btn" type="button" class="rounded-lg border border-amber-500/35 bg-amber-500/10 py-1.5 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20">进入做 T0 引擎 →</button>
+            </div>
+          </div>
+
+          <!-- Short-term Advice -->
+          <div class="rounded-lg border border-slate-800 bg-[#0e1525] p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-amber-300">短线操作建议（1–10 交易日）</span>
+              <span id="shortTermTag" class="rounded px-1.5 py-0.5 text-[10px] font-semibold"></span>
+            </div>
+            <ul id="shortTermList" class="space-y-1 text-[11px] leading-relaxed text-slate-300 list-disc pl-4"></ul>
+          </div>
+
+          <!-- Long-term Advice -->
+          <div class="rounded-lg border border-slate-800 bg-[#0e1525] p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-sky-300">长线操作建议（中长期配置）</span>
+              <span id="longTermTag" class="rounded px-1.5 py-0.5 text-[10px] font-semibold"></span>
+            </div>
+            <ul id="longTermList" class="space-y-1 text-[11px] leading-relaxed text-slate-300 list-disc pl-4"></ul>
+          </div>
+
+          <p class="text-[10px] leading-normal text-slate-500">
+            * 以上建议基于每日量价指标（MA/MACD/RSI/ATR）、5 年历史分位、公告事件及您的持有时间与成本自动测算，仅作量化参考，不构成投资建议。
+          </p>
+        </div>
       </div>
 
       <!-- Add-on Calculator -->
-      <div id="panelAddon" class="p-3.5 space-y-3.5">
+      <div id="panelAddon" class="hidden p-3.5 space-y-3.5">
         <div class="grid grid-cols-2 gap-1 rounded-lg bg-[#0b0f19] p-1 border border-slate-800 text-[11px]">
           <button id="modeAmount" class="rounded-md py-1 font-medium bg-sky-600 text-white">按补仓金额计算</button>
           <button id="modeTarget" class="rounded-md py-1 font-medium text-slate-400">按目标成本反推</button>
@@ -229,6 +291,10 @@
       <div>
         <label class="block text-xs text-slate-300 mb-1">持仓股数 (股)</label>
         <input id="modalShares" type="number" step="100" required class="w-full rounded-lg border border-slate-700 bg-[#0b0f19] px-3 py-2 text-sm tabular-nums" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">建仓/买入日期</label>
+        <input id="modalBuyDate" type="date" class="w-full rounded-lg border border-slate-700 bg-[#0b0f19] px-3 py-2 text-sm tabular-nums" />
       </div>
       <div class="flex justify-between pt-2">
         <button type="button" id="deletePosModalBtn" class="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10">删除持仓</button>
@@ -560,9 +626,9 @@
       READ: 'ashare_analyzer_read_events_v1',
     };
     const DEFAULT_PORTFOLIO = [
-      { code: '600519.SH', name: '贵州茅台', costPrice: 1580.0, shares: 100 },
-      { code: '300750.SZ', name: '宁德时代', costPrice: 256.8, shares: 400 },
-      { code: '601318.SH', name: '中国平安', costPrice: 52.4, shares: 1000 },
+      { code: '600519.SH', name: '贵州茅台', costPrice: 1580.0, shares: 100, buyDate: '2026-08-18' },
+      { code: '300750.SZ', name: '宁德时代', costPrice: 256.8, shares: 400, buyDate: '2026-09-10' },
+      { code: '601318.SH', name: '中国平安', costPrice: 52.4, shares: 1000, buyDate: '2026-10-12' },
     ];
     const DEFAULT_WATCHLIST = [
       { code: '600519.SH', name: '贵州茅台' },
@@ -644,6 +710,260 @@
       }
     }
 
+    function calcHoldingDays(buyDateStr) {
+      if (!buyDateStr) return null;
+      const t = Date.parse(buyDateStr);
+      if (Number.isNaN(t)) return null;
+      return Math.max(0, Math.floor((Date.now() - t) / 86400000));
+    }
+
+    function analyzeStockStrategy(analysis, pos) {
+      const klines = analysis.klines || [];
+      const snap = analysis.snapshot;
+      const tech = analysis.technicals;
+      const events = analysis.events || [];
+      const risks7d = analysis.recent_7d_risk_events || [];
+      const price = snap.price;
+      const last = klines[klines.length - 1] || {};
+      const prev = klines[klines.length - 2] || last;
+
+      const ma5 = tech.latest_ma5 || price;
+      const ma20 = tech.latest_ma20 || price;
+      const ma60 = tech.latest_ma60 || price;
+      const rsi = tech.latest_rsi14 ?? 50;
+      const atr = tech.latest_atr20 || price * 0.02;
+      const sup = tech.support_level || Number((price * 0.97).toFixed(2));
+      const res = tech.resistance_level || Number((price * 1.03).toFixed(2));
+      const macdHist = last.macd_hist ?? 0;
+      const prevHist = prev.macd_hist ?? 0;
+      const macdImproving = macdHist > prevHist;
+
+      // Volume ratio vs 20-day average volume
+      const vol20 = klines.slice(-20).reduce((s, b) => s + (b.volume || 0), 0) / Math.max(1, Math.min(20, klines.length));
+      const volRatio = vol20 > 0 ? (last.volume || vol20) / vol20 : 1.0;
+
+      // 5-year price percentile
+      const allCloses = klines.map(b => b.close);
+      const min5y = allCloses.length ? Math.min(...allCloses) : price;
+      const max5y = allCloses.length ? Math.max(...allCloses) : price;
+      const pct5y = max5y > min5y ? ((price - min5y) / (max5y - min5y)) * 100 : 50;
+
+      // Trend structure
+      const bullAlign = price >= ma5 && ma5 >= ma20 && ma20 >= ma60;
+      const bearAlign = price < ma5 && ma5 < ma20 && ma20 < ma60;
+      const bias20 = ma20 > 0 ? ((price - ma20) / ma20) * 100 : 0;
+      const bias60 = ma60 > 0 ? ((price - ma60) / ma60) * 100 : 0;
+
+      // Holding context
+      const isHeld = !!(pos && pos.shares > 0 && pos.costPrice > 0);
+      const holdingDays = isHeld ? calcHoldingDays(pos.buyDate) : null;
+      const pnlPct = isHeld ? ((price - pos.costPrice) / pos.costPrice) * 100 : null;
+
+      let periodMaxGain = null, periodMaxDrawdown = null;
+      if (isHeld && pos.buyDate) {
+        const heldBars = klines.filter(b => b.time >= pos.buyDate);
+        if (heldBars.length) {
+          const maxH = Math.max(...heldBars.map(b => b.high));
+          const minL = Math.min(...heldBars.map(b => b.low));
+          periodMaxGain = ((maxH - pos.costPrice) / pos.costPrice) * 100;
+          periodMaxDrawdown = ((minL - pos.costPrice) / pos.costPrice) * 100;
+        }
+      }
+
+      // Recent 30d event bias
+      const now = Date.now();
+      const recent30 = events.filter(ev => {
+        const t = Date.parse(ev.date);
+        return !Number.isNaN(t) && Math.abs(now - t) <= 30 * 86400000;
+      });
+      const positive30 = recent30.filter(e => e.sentiment === '利好').length;
+      const risk30 = recent30.filter(e => e.sentiment === '风险').length;
+
+      // Suggested prices anchored to technical levels & ATR
+      const suggestedBuy = Number(Math.max(0.01, Math.min(price * 0.992, (sup + (price - atr * 0.65)) / 2)).toFixed(2));
+      const suggestedSell = Number(Math.max(price * 1.012, (res + (price + atr * 0.85)) / 2).toFixed(2));
+      const stopLoss = Number(Math.max(0.01, Math.min(sup - atr * 0.7, price - atr * 1.5)).toFixed(2));
+      const atrPct = price > 0 ? (atr / price) * 100 : 2;
+      const hasRisk7d = risks7d.length > 0;
+
+      // Core Action Verdict
+      let action = '持股观望 / 逢低吸纳';
+      let actionKey = 'hold'; // 'addon' | 'sell' | 't0' | 'buy' | 'hold'
+      let actionTone = 'sky';
+      let verdictReason = '';
+
+      if (isHeld) {
+        if ((pnlPct >= 15 && (rsi >= 66 || price >= res * 0.995)) || (pnlPct >= 8 && hasRisk7d)) {
+          action = '建议分批抛售 / 止盈落袋';
+          actionKey = 'sell';
+          actionTone = 'red';
+          verdictReason = `当前已浮盈 ${pnlPct.toFixed(1)}%${holdingDays != null ? `（持有 ${holdingDays} 天）` : ''}，${hasRisk7d ? '叠加近 7 日高波动风险事件，建议先兑现部分利润' : `RSI14 达 ${rsi.toFixed(1)} 且逼近压力位 ¥${res.toFixed(2)}，适合分批高抛止盈`}。`;
+        } else if (pnlPct <= -12 && bearAlign && hasRisk7d) {
+          action = '建议逢反抽减仓 / 严控风险';
+          actionKey = 'sell';
+          actionTone = 'red';
+          verdictReason = `持仓浮亏 ${pnlPct.toFixed(1)}%，均线呈空头排列且近 7 日存在敏感风险事件，暂不建议盲目补仓，反抽至 ¥${suggestedSell.toFixed(2)} 附近可降仓避险。`;
+        } else if (pnlPct <= -6 && !hasRisk7d && (rsi <= 42 || price <= sup * 1.015) && (macdImproving || pct5y <= 45)) {
+          action = '建议分批补仓摊薄成本';
+          actionKey = 'addon';
+          actionTone = 'emerald';
+          verdictReason = `持仓浮亏 ${pnlPct.toFixed(1)}%${holdingDays != null ? `（持有 ${holdingDays} 天）` : ''}，当前回落至支撑位 ¥${sup.toFixed(2)} 附近（RSI14=${rsi.toFixed(1)}，5年分位 ${pct5y.toFixed(0)}%），可在 ¥${suggestedBuy.toFixed(2)} 附近分批补仓摊薄均价。`;
+        } else if (atrPct >= 1.6 && pnlPct > -15 && pnlPct < 15) {
+          action = '建议日内做 T0 高抛低吸降本';
+          actionKey = 't0';
+          actionTone = 'amber';
+          verdictReason = `20日 ATR 波动幅度 ${atrPct.toFixed(2)}%（显著高于 A 股双边保本费率），且处于支撑 ¥${sup.toFixed(2)} ~ 压力 ¥${res.toFixed(2)} 震荡带，适合持仓滚动做 T0 降低成本。`;
+        } else if (bullAlign) {
+          action = '建议继续持股（趋势多头）';
+          actionKey = 'hold';
+          actionTone = 'emerald';
+          verdictReason = `日线呈多头排列（MA5/20/60 向上），当前浮盈 ${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}%，可沿 MA20（¥${ma20.toFixed(2)}）移动止盈持有。`;
+        } else {
+          action = '建议持股观望 / 等待变盘';
+          actionKey = 'hold';
+          actionTone = 'sky';
+          verdictReason = `当前盈亏 ${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}%，指标处于中性整理区（RSI14=${rsi.toFixed(1)}），回踩 ¥${suggestedBuy.toFixed(2)} 企稳再考虑低吸，反抽 ¥${suggestedSell.toFixed(2)} 可做波段高抛。`;
+        }
+      } else {
+        if (!hasRisk7d && (rsi <= 38 || (price <= sup * 1.015 && macdImproving))) {
+          action = '可关注逢低分批建仓';
+          actionKey = 'buy';
+          actionTone = 'emerald';
+          verdictReason = `尚未建仓；当前处于支撑位 ¥${sup.toFixed(2)} 附近（RSI14=${rsi.toFixed(1)}，5年历史分位 ${pct5y.toFixed(0)}%），可于 ¥${suggestedBuy.toFixed(2)} 附近轻仓试探买入。`;
+        } else if (rsi >= 70 || bias20 >= 8) {
+          action = '短线偏热 / 暂缓追高';
+          actionKey = 'sell';
+          actionTone = 'amber';
+          verdictReason = `RSI14 达 ${rsi.toFixed(1)}、20日乖离率 +${bias20.toFixed(1)}%，短线追高性价比低，建议耐心等待回踩 ¥${suggestedBuy.toFixed(2)} 或 MA20（¥${ma20.toFixed(2)}）附近。`;
+        } else {
+          action = '观望等待低吸买点';
+          actionKey = 'hold';
+          actionTone = 'sky';
+          verdictReason = `当前尚未建仓，建议关注支撑区 ¥${suggestedBuy.toFixed(2)} 低吸机会，上行压力看 ¥${suggestedSell.toFixed(2)}。`;
+        }
+      }
+
+      // Short-term Strategy (1-10 trading days)
+      const shortTag = rsi >= 68 ? { text: '短线超买偏热', cls: 'bg-red-500/20 text-red-300' }
+        : rsi <= 35 ? { text: '短线超卖博反弹', cls: 'bg-emerald-500/20 text-emerald-300' }
+        : bullAlign ? { text: '短线多头强势', cls: 'bg-red-500/15 text-red-300' }
+        : bearAlign ? { text: '短线空头偏弱', cls: 'bg-emerald-500/15 text-emerald-300' }
+        : { text: '短线箱体震荡', cls: 'bg-amber-500/20 text-amber-300' };
+
+      const shortPoints = [
+        `量价状态：最新收 ¥${price.toFixed(2)}（相对 MA20 乖离 ${bias20 >= 0 ? '+' : ''}${bias20.toFixed(1)}%），今日量能为 20 日均量的 ${volRatio.toFixed(2)} 倍（${volRatio >= 1.3 ? '明显放量' : volRatio <= 0.75 ? '明显缩量' : '量能平稳'}），MACD 动能柱${macdImproving ? '向上收敛/走强' : '走弱/承压'}。`,
+        `买卖点参考：短线低吸/做T买点看 ¥${suggestedBuy.toFixed(2)}（接近支撑位 ¥${sup.toFixed(2)}），反抽高抛/卖点看 ¥${suggestedSell.toFixed(2)}（压力位 ¥${res.toFixed(2)}），有效跌破 ¥${stopLoss.toFixed(2)} 需执行防守止损。`,
+        hasRisk7d
+          ? `事件风控：近 7 日存在【${risks7d.map(r => r.sub_type).join('/')}】高波动事件，短线严禁满仓博弈，做 T0 需拉宽价差并防范跳空。`
+          : `日内波动：20 日 ATR 为 ¥${atr.toFixed(2)}（约 ${atrPct.toFixed(2)}%），${atrPct >= 1.6 ? '具备较好日内做 T0 空间，可结合右侧 T0 引擎执行' : '日内振幅偏窄，做 T0 易被税费侵蚀，建议以波段操作为主'}。`,
+      ];
+
+      // Long-term Strategy (1-12 months)
+      const longTag = pct5y <= 30 ? { text: `5年低位区间 (${pct5y.toFixed(0)}%)`, cls: 'bg-emerald-500/20 text-emerald-300' }
+        : pct5y >= 75 ? { text: `5年高位区间 (${pct5y.toFixed(0)}%)`, cls: 'bg-red-500/20 text-red-300' }
+        : { text: `5年中枢区间 (${pct5y.toFixed(0)}%)`, cls: 'bg-sky-500/20 text-sky-300' };
+
+      const longPoints = [
+        `中期趋势与分位：当前价格位于近 5 年区间（¥${min5y.toFixed(2)}–¥${max5y.toFixed(2)}）的 ${pct5y.toFixed(1)}% 分位，相对 60 日生命线（¥${ma60.toFixed(2)}）${bias60 >= 0 ? `偏高 +${bias60.toFixed(1)}%` : `折价 ${bias60.toFixed(1)}%`}。`,
+        isHeld
+          ? `持有周期评估：已持有 ${holdingDays != null ? `${holdingDays} 天` : '未设建仓日'}，成本 ¥${pos.costPrice.toFixed(2)}（当前${pnlPct >= 0 ? `浮盈 +${pnlPct.toFixed(1)}%` : `浮亏 ${pnlPct.toFixed(1)}%`}）。${
+              holdingDays != null && holdingDays >= 90 && pnlPct <= -10
+                ? '持仓时间已超 3 个月且深度被套，若处于 5 年低位可逢大跌分批补仓降本，否则建议借中期反弹逐步调仓换股。'
+                : pnlPct >= 20
+                ? '中线盈利丰厚，建议以 60 日线作为中线止盈保护，分批锁定收益。'
+                : pct5y <= 35
+                ? '处于近 5 年较低分位，具备中长期配置安全边际，可结合定投或分批补仓耐心持有。'
+                : '处于中枢区间，建议保持中等仓位，依靠分红与波段 T0 降低持仓成本。'
+            }`
+          : `中线建仓策略：${pct5y <= 35 ? '当前处于近 5 年相对低位，适合分 3–4 批逢回调左侧定投建仓' : pct5y >= 75 ? '当前处于近 5 年高位区，长线配置性价比偏低，建议等待回踩 60 日线后再评估' : '处于中枢震荡区，适合在回踩 MA60（¥' + ma60.toFixed(2) + '）或支撑位附近分批低吸'}。`,
+        `基本面/公告面：近 30 日检索到 ${positive30} 条利好（回购/增持/分红等）、${risk30} 条风险公告；${risk30 > positive30 ? '近期偏风险公告较多，长线需持续跟踪基本面与减持/解禁消化进度。' : '近期公告整体平稳偏暖，可继续跟踪季报/年报业绩兑现情况。'}`,
+      ];
+
+      return {
+        action, actionKey, actionTone, verdictReason,
+        isHeld, holdingDays, pnlPct, periodMaxGain, periodMaxDrawdown, pct5y,
+        suggestedBuy, suggestedSell, stopLoss,
+        shortTag, shortPoints, longTag, longPoints,
+      };
+    }
+
+    function renderAnalysisPanel() {
+      const a = state.analysis;
+      if (!a) return;
+      const pos = state.portfolio.find(p => p.code === a.code);
+      const res = analyzeStockStrategy(a, pos);
+      state.latestStrategy = res;
+
+      document.getElementById('analysisEmpty').classList.add('hidden');
+      document.getElementById('analysisBody').classList.remove('hidden');
+
+      const toneCls = res.actionTone === 'emerald'
+        ? 'border-emerald-500/40 bg-emerald-950/25'
+        : res.actionTone === 'red'
+        ? 'border-red-500/40 bg-red-950/25'
+        : res.actionTone === 'amber'
+        ? 'border-amber-500/40 bg-amber-950/25'
+        : 'border-sky-500/40 bg-sky-950/25';
+      const titleCls = res.actionTone === 'emerald'
+        ? 'text-emerald-300'
+        : res.actionTone === 'red'
+        ? 'text-red-300'
+        : res.actionTone === 'amber'
+        ? 'text-amber-300'
+        : 'text-sky-300';
+
+      document.getElementById('analysisVerdictCard').className = `rounded-xl border p-3 space-y-1.5 ${toneCls}`;
+      document.getElementById('analysisVerdictCard').innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400">综合操作建议</span>
+          <span class="rounded bg-slate-900/70 px-1.5 py-0.5 text-[10px] text-slate-300 tabular-nums">5年分位 ${res.pct5y.toFixed(0)}%</span>
+        </div>
+        <div class="text-sm font-bold ${titleCls}">${res.action}</div>
+        <p class="text-[11px] leading-relaxed text-slate-200/90">${res.verdictReason}</p>`;
+
+      document.getElementById('holdingDaysBadge').textContent = res.isHeld
+        ? (res.holdingDays != null ? `已持有 ${res.holdingDays} 天` : '已持仓（未填日期）')
+        : '当前未持仓';
+      document.getElementById('inpBuyDate').value = pos?.buyDate || '';
+
+      document.getElementById('holdingMetricsGrid').innerHTML = res.isHeld ? `
+        <div class="rounded bg-[#0b0f19]/80 p-2">
+          <div class="text-[10px] text-slate-400">持仓成本 / 盈亏</div>
+          <div class="mt-0.5 font-semibold ${changeColor(res.pnlPct)}">¥${pos.costPrice.toFixed(2)} (${res.pnlPct >= 0 ? '+' : ''}${res.pnlPct.toFixed(1)}%)</div>
+        </div>
+        <div class="rounded bg-[#0b0f19]/80 p-2">
+          <div class="text-[10px] text-slate-400">持有期最高 / 回撤</div>
+          <div class="mt-0.5 font-semibold text-slate-200">${res.periodMaxGain != null ? `+${res.periodMaxGain.toFixed(1)}%` : '--'} / ${res.periodMaxDrawdown != null ? `${res.periodMaxDrawdown.toFixed(1)}%` : '--'}</div>
+        </div>` : `
+        <div class="col-span-2 rounded bg-[#0b0f19]/80 p-2 text-slate-400">
+          暂无该股持仓记录；可在左侧「+ 记持仓」或「补仓计算」中录入成本与建仓日期以解锁个性化持仓诊断。
+        </div>`;
+
+      document.getElementById('advicePricesGrid').innerHTML = `
+        <div class="rounded bg-[#0b0f19]/90 p-2 border border-emerald-500/25">
+          <div class="text-[10px] text-slate-400">建议买入价</div>
+          <div class="mt-0.5 text-sm font-bold text-emerald-400">¥${res.suggestedBuy.toFixed(2)}</div>
+        </div>
+        <div class="rounded bg-[#0b0f19]/90 p-2 border border-red-500/25">
+          <div class="text-[10px] text-slate-400">建议卖出价</div>
+          <div class="mt-0.5 text-sm font-bold text-red-400">¥${res.suggestedSell.toFixed(2)}</div>
+        </div>
+        <div class="rounded bg-[#0b0f19]/90 p-2 border border-amber-500/25">
+          <div class="text-[10px] text-slate-400">防守止损价</div>
+          <div class="mt-0.5 text-sm font-bold text-amber-400">¥${res.stopLoss.toFixed(2)}</div>
+        </div>`;
+
+      const stTag = document.getElementById('shortTermTag');
+      stTag.textContent = res.shortTag.text;
+      stTag.className = `rounded px-1.5 py-0.5 text-[10px] font-semibold ${res.shortTag.cls}`;
+      document.getElementById('shortTermList').innerHTML = res.shortPoints.map(p => `<li>${p}</li>`).join('');
+
+      const ltTag = document.getElementById('longTermTag');
+      ltTag.textContent = res.longTag.text;
+      ltTag.className = `rounded px-1.5 py-0.5 text-[10px] font-semibold ${res.longTag.cls}`;
+      document.getElementById('longTermList').innerHTML = res.longPoints.map(p => `<li>${p}</li>`).join('');
+    }
+
     function computeUnreadByCode() {
       const counts = {};
       const now = Date.now(), win = 14 * 86400000;
@@ -697,7 +1017,7 @@
         const badgeCls = chg > 0 ? 'bg-red-500/15 text-red-400' : chg < 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-700/50 text-slate-300';
         const extra = state.sidebarTab === 'portfolio'
           ? `<div class="mt-1 flex justify-between text-[11px] text-slate-400 tabular-nums">
-               <span>成本 ${it.costPrice.toFixed(2)} · ${it.shares}股</span>
+               <span>成本 ${it.costPrice.toFixed(2)} · ${it.shares}股${calcHoldingDays(it.buyDate) != null ? ` · ${calcHoldingDays(it.buyDate)}天` : ''}</span>
                <span class="${changeColor(px - it.costPrice)}">${px >= it.costPrice ? '+' : ''}${(((px - it.costPrice) / it.costPrice) * 100).toFixed(1)}%</span>
              </div>` : '';
         return `
@@ -733,6 +1053,7 @@
       document.getElementById('modalTitle').textContent = `${name} (${code})`;
       document.getElementById('modalCost').value = existing ? existing.costPrice : (state.snapshots[code]?.price || '');
       document.getElementById('modalShares').value = existing ? existing.shares : 100;
+      document.getElementById('modalBuyDate').value = existing?.buyDate || new Date().toISOString().slice(0, 10);
       document.getElementById('deletePosModalBtn').style.display = existing ? 'inline-flex' : 'none';
       document.getElementById('posModal').classList.remove('hidden');
     }
@@ -899,10 +1220,16 @@
       state.charts.priceLines = [];
       const showCost = document.getElementById('chkCostLines').checked;
       const showT0 = document.getElementById('chkT0Lines').checked;
+      const showAdvice = document.getElementById('chkAdviceLines')?.checked;
       if (showCost && costPrice > 0) state.charts.priceLines.push(candle.createPriceLine({ price: costPrice, color: '#f59e0b', lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: '持仓成本' }));
       if (showCost && simCost > 0) state.charts.priceLines.push(candle.createPriceLine({ price: simCost, color: '#38bdf8', lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Solid, axisLabelVisible: true, title: '补仓后成本' }));
       if (showT0 && t0Buy > 0) state.charts.priceLines.push(candle.createPriceLine({ price: t0Buy, color: '#10b981', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: 'T0参考买' }));
       if (showT0 && t0Sell > 0) state.charts.priceLines.push(candle.createPriceLine({ price: t0Sell, color: '#f43f5e', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: 'T0参考卖' }));
+      if (showAdvice && state.latestStrategy) {
+        state.charts.priceLines.push(candle.createPriceLine({ price: state.latestStrategy.suggestedBuy, color: '#34d399', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.LargeDashed, axisLabelVisible: true, title: '建议买入' }));
+        state.charts.priceLines.push(candle.createPriceLine({ price: state.latestStrategy.suggestedSell, color: '#fb7185', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.LargeDashed, axisLabelVisible: true, title: '建议卖出' }));
+        state.charts.priceLines.push(candle.createPriceLine({ price: state.latestStrategy.stopLoss, color: '#fbbf24', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.SparseDotted, axisLabelVisible: true, title: '止损位' }));
+      }
     }
 
     function recalcTools() {
@@ -1097,7 +1424,7 @@
         document.getElementById('inpTargetCost').value = ((cPrice + px) / 2).toFixed(2);
         document.getElementById('inpT0Shares').value = Math.max(100, Math.min(cShares, 500));
 
-        renderSidebar(); renderQuoteHeader(); renderRiskBanner(); renderCharts(); renderRadar();
+        renderSidebar(); renderQuoteHeader(); renderRiskBanner(); renderAnalysisPanel(); renderCharts(); renderRadar();
       } catch (err) {
         document.getElementById('quoteHeader').innerHTML = `<div class="text-xs text-red-400">拉取 ${norm} 实时数据失败，请点击右上角刷新重试。</div>`;
       }
@@ -1156,15 +1483,44 @@
       renderRadar();
     }));
 
-    document.getElementById('toolTabAddon').onclick = () => {
-      document.getElementById('panelAddon').classList.remove('hidden'); document.getElementById('panelT0').classList.add('hidden');
-      document.getElementById('toolTabAddon').className = 'rounded-md py-2 text-xs font-semibold bg-slate-800 text-sky-400';
-      document.getElementById('toolTabT0').className = 'rounded-md py-2 text-xs font-semibold text-slate-400';
+    function switchRightTool(tab) {
+      document.getElementById('panelAnalysis').classList.toggle('hidden', tab !== 'analysis');
+      document.getElementById('panelAddon').classList.toggle('hidden', tab !== 'addon');
+      document.getElementById('panelT0').classList.toggle('hidden', tab !== 't0');
+      document.getElementById('toolTabAnalysis').className = `rounded-md py-2 text-xs font-semibold ${tab === 'analysis' ? 'bg-slate-800 text-emerald-400' : 'text-slate-400 hover:text-slate-200'}`;
+      document.getElementById('toolTabAddon').className = `rounded-md py-2 text-xs font-semibold ${tab === 'addon' ? 'bg-slate-800 text-sky-400' : 'text-slate-400 hover:text-slate-200'}`;
+      document.getElementById('toolTabT0').className = `rounded-md py-2 text-xs font-semibold ${tab === 't0' ? 'bg-slate-800 text-amber-400' : 'text-slate-400 hover:text-slate-200'}`;
+    }
+    document.getElementById('toolTabAnalysis').onclick = () => switchRightTool('analysis');
+    document.getElementById('toolTabAddon').onclick = () => switchRightTool('addon');
+    document.getElementById('toolTabT0').onclick = () => switchRightTool('t0');
+
+    document.getElementById('jumpAddonBtn').onclick = () => {
+      if (state.latestStrategy) {
+        document.getElementById('inpAddPrice').value = state.latestStrategy.suggestedBuy.toFixed(2);
+        recalcTools();
+      }
+      switchRightTool('addon');
+      showToast('已将建议买入价带入补仓计算器');
     };
-    document.getElementById('toolTabT0').onclick = () => {
-      document.getElementById('panelT0').classList.remove('hidden'); document.getElementById('panelAddon').classList.add('hidden');
-      document.getElementById('toolTabT0').className = 'rounded-md py-2 text-xs font-semibold bg-slate-800 text-amber-400';
-      document.getElementById('toolTabAddon').className = 'rounded-md py-2 text-xs font-semibold text-slate-400';
+    document.getElementById('jumpT0Btn').onclick = () => switchRightTool('t0');
+
+    document.getElementById('saveBuyDateBtn').onclick = () => {
+      if (!state.analysis) return;
+      const dt = document.getElementById('inpBuyDate').value;
+      const idx = state.portfolio.findIndex(p => p.code === state.analysis.code);
+      if (idx >= 0) {
+        state.portfolio[idx] = { ...state.portfolio[idx], buyDate: dt };
+      } else {
+        const cost = parseFloat(document.getElementById('inpCost').value) || state.analysis.snapshot.price;
+        const shares = parseInt(document.getElementById('inpShares').value, 10) || 100;
+        state.portfolio.unshift({ code: state.analysis.code, name: state.analysis.name, costPrice: cost, shares, buyDate: dt });
+      }
+      writeLS(STORAGE.PORTFOLIO, state.portfolio);
+      renderSidebar();
+      renderAnalysisPanel();
+      recalcTools();
+      showToast('已更新建仓日期并重新诊断持仓');
     };
 
     document.getElementById('modeAmount').onclick = () => {
@@ -1182,7 +1538,7 @@
       recalcTools();
     };
 
-    ['inpCost', 'inpShares', 'inpAddPrice', 'inpBudget', 'inpTargetCost', 'chkCostLines', 'inpT0Shares', 'inpCommBp', 'inpAtrMul', 'chkT0Lines'].forEach(id => {
+    ['inpCost', 'inpShares', 'inpAddPrice', 'inpBudget', 'inpTargetCost', 'chkCostLines', 'inpT0Shares', 'inpCommBp', 'inpAtrMul', 'chkT0Lines', 'chkAdviceLines'].forEach(id => {
       document.getElementById(id).addEventListener('input', recalcTools);
       document.getElementById(id).addEventListener('change', recalcTools);
     });
@@ -1193,7 +1549,9 @@
 
     function applySimulatedPosition(newCost, newShares) {
       if (!state.analysis || newCost <= 0 || newShares <= 0) return;
-      const pos = { code: state.analysis.code, name: state.analysis.name, costPrice: newCost, shares: newShares };
+      const existing = state.portfolio.find(p => p.code === state.analysis.code);
+      const buyDate = existing?.buyDate || document.getElementById('inpBuyDate').value || new Date().toISOString().slice(0, 10);
+      const pos = { code: state.analysis.code, name: state.analysis.name, costPrice: newCost, shares: newShares, buyDate };
       const idx = state.portfolio.findIndex(p => p.code === pos.code);
       if (idx >= 0) state.portfolio[idx] = pos; else state.portfolio.unshift(pos);
       if (!state.watchlist.some(w => w.code === pos.code)) state.watchlist.unshift({ code: pos.code, name: pos.name });
@@ -1202,6 +1560,7 @@
       document.getElementById('inpCost').value = newCost.toFixed(2);
       document.getElementById('inpShares').value = newShares;
       renderSidebar();
+      renderAnalysisPanel();
       recalcTools();
       refreshBatchData();
       showToast(`已更新 ${pos.name} 持仓：成本 ¥${newCost.toFixed(2)} · ${newShares}股`);
@@ -1280,7 +1639,8 @@
       if (!state.modalTarget) return;
       const costPrice = parseFloat(document.getElementById('modalCost').value);
       const shares = parseInt(document.getElementById('modalShares').value, 10);
-      const pos = { code: state.modalTarget.code, name: state.modalTarget.name, costPrice, shares };
+      const buyDate = document.getElementById('modalBuyDate').value || new Date().toISOString().slice(0, 10);
+      const pos = { code: state.modalTarget.code, name: state.modalTarget.name, costPrice, shares, buyDate };
       const idx = state.portfolio.findIndex(p => p.code === pos.code);
       if (idx >= 0) state.portfolio[idx] = pos; else state.portfolio.unshift(pos);
       if (!state.watchlist.some(w => w.code === pos.code)) state.watchlist.unshift({ code: pos.code, name: pos.name });
