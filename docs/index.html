@@ -1,0 +1,1307 @@
+<!doctype html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A股多维实时分析终端 · 免密钥云端独立版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts@5.0.0/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background-color: #0b0f19;
+      color: #f1f5f9;
+      color-scheme: dark;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0f19; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col bg-[#0b0f19] text-slate-100">
+  <!-- Header -->
+  <header class="h-12 shrink-0 flex items-center justify-between border-b border-slate-800 bg-[#0e1424] px-4">
+    <div class="flex items-center gap-3">
+      <span class="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]"></span>
+      <h1 class="text-sm font-bold tracking-wide">A股多维实时分析终端</h1>
+      <span class="hidden sm:inline-flex items-center rounded-full border border-slate-700 bg-slate-800/60 px-2.5 py-0.5 text-[11px] text-slate-300">
+        纯前端云端独立运行 · 持仓仅存浏览器 localStorage
+      </span>
+    </div>
+    <div class="flex items-center gap-3 text-xs">
+      <span id="dataSourceBadge" class="rounded-full px-2.5 py-0.5 text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+        免密钥实时直连中...
+      </span>
+      <button id="refreshBtn" class="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700">
+        刷新实时数据
+      </button>
+    </div>
+  </header>
+
+  <!-- Main 3-Column Layout -->
+  <div class="flex flex-1 min-h-0 overflow-hidden">
+    <!-- Left Sidebar -->
+    <aside class="w-72 shrink-0 flex flex-col border-r border-slate-800 bg-[#111827]">
+      <div class="relative border-b border-slate-800 p-3">
+        <input id="searchInput" type="text" placeholder="搜索代码或名称 (如 600519 / 茅台)"
+          class="w-full rounded-lg border border-slate-700 bg-[#0b0f19] py-2 px-3 text-xs text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none" />
+        <div id="searchDropdown" class="hidden absolute left-3 right-3 top-14 z-30 max-h-64 overflow-y-auto rounded-lg border border-slate-700 bg-[#161f30] shadow-xl"></div>
+      </div>
+
+      <div class="grid grid-cols-2 border-b border-slate-800 bg-[#0d1322] p-1">
+        <button id="tabPortfolio" class="rounded-md py-1.5 text-xs font-medium bg-slate-800 text-sky-400">持仓股</button>
+        <button id="tabWatchlist" class="rounded-md py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200">自选股</button>
+      </div>
+
+      <div id="portfolioSummary" class="border-b border-slate-800 bg-[#0f1626] px-3 py-2.5 text-xs"></div>
+      <div id="stockList" class="flex-1 overflow-y-auto divide-y divide-slate-800/70"></div>
+    </aside>
+
+    <!-- Center Workspace -->
+    <main class="flex-1 min-w-0 flex flex-col overflow-y-auto p-3.5 space-y-3.5">
+      <!-- Quote Header -->
+      <div id="quoteHeader" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#111827] px-4 py-3">
+        <div class="text-sm text-slate-400">正在直连抓取实时开盘行情...</div>
+      </div>
+
+      <!-- K-line Chart Panel -->
+      <div class="flex flex-col rounded-xl border border-slate-800 bg-[#0b0f19]">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-3 py-2">
+          <div id="rangeBtns" class="flex items-center gap-1"></div>
+          <div class="flex flex-wrap items-center gap-2 text-[11px]">
+            <button data-toggle="ma5" class="toggle-btn rounded px-1.5 py-0.5 bg-amber-500/20 text-amber-400">MA5</button>
+            <button data-toggle="ma20" class="toggle-btn rounded px-1.5 py-0.5 bg-sky-500/20 text-sky-400">MA20</button>
+            <button data-toggle="ma60" class="toggle-btn rounded px-1.5 py-0.5 bg-purple-500/20 text-purple-400">MA60</button>
+            <span class="text-slate-700">|</span>
+            <button data-toggle="signals" class="toggle-btn rounded px-1.5 py-0.5 bg-red-500/15 text-red-300">买卖信号</button>
+            <button data-toggle="events" class="toggle-btn rounded px-1.5 py-0.5 bg-amber-500/15 text-amber-300">事件打点 (增/减/会/息)</button>
+            <span class="text-slate-700">|</span>
+            <button id="subMacdBtn" class="rounded px-1.5 py-0.5 bg-slate-700 text-slate-100">MACD</button>
+            <button id="subRsiBtn" class="rounded px-1.5 py-0.5 text-slate-400">RSI(14)</button>
+          </div>
+        </div>
+
+        <div id="legendBar" class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-800/70 bg-[#0e1424] px-3 py-1.5 text-[11px] tabular-nums text-slate-400"></div>
+
+        <div class="relative w-full">
+          <div id="mainChart" class="w-full h-[350px]"></div>
+          <div id="eventTooltip" class="hidden pointer-events-none absolute left-3 top-3 z-20 max-w-md space-y-1.5 rounded-lg border border-slate-700 bg-[#111827]/95 p-3 shadow-2xl backdrop-blur"></div>
+        </div>
+        <div class="border-t border-slate-800/80">
+          <div id="subChart" class="w-full h-[115px]"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Portfolio Radar -->
+      <section class="flex flex-col rounded-xl border border-slate-800 bg-[#111827]">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-3 py-2.5">
+          <div class="flex items-center gap-2">
+            <button id="radarTabAll" class="rounded-lg px-3 py-1.5 text-xs font-semibold bg-sky-500/20 text-sky-400">持股动态雷达</button>
+            <button id="radarTabCur" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 hover:bg-slate-800">当前个股事件</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="categoryFilter" class="rounded-md border border-slate-700 bg-[#0b0f19] px-2 py-1 text-xs text-slate-200">
+              <option value="all">全部类型</option>
+              <option value="insider_buyback">增减持/回购</option>
+              <option value="shareholder_meeting">股东大会</option>
+              <option value="dividend">分红除权</option>
+              <option value="lockup_unlock">限售解禁</option>
+              <option value="earnings">业绩/财报</option>
+            </select>
+            <div id="sentimentFilters" class="flex items-center rounded-md border border-slate-700 bg-[#0b0f19] p-0.5 text-[11px]">
+              <button data-sent="all" class="sent-btn rounded px-2 py-0.5 bg-slate-700 text-slate-100">全部</button>
+              <button data-sent="风险" class="sent-btn rounded px-2 py-0.5 text-slate-400">风险</button>
+              <button data-sent="利好" class="sent-btn rounded px-2 py-0.5 text-slate-400">利好</button>
+              <button data-sent="中性" class="sent-btn rounded px-2 py-0.5 text-slate-400">中性</button>
+            </div>
+          </div>
+        </div>
+        <div id="radarList" class="max-h-72 overflow-y-auto divide-y divide-slate-800/70"></div>
+      </section>
+    </main>
+
+    <!-- Right Tool Panel -->
+    <aside class="w-80 shrink-0 flex flex-col border-l border-slate-800 bg-[#111827] overflow-y-auto">
+      <div id="riskBanner" class="hidden border-b border-red-500/40 bg-gradient-to-r from-red-950/90 via-red-900/60 to-amber-950/70 p-3"></div>
+
+      <div class="grid grid-cols-2 border-b border-slate-800 bg-[#0d1322] p-1">
+        <button id="toolTabAddon" class="rounded-md py-2 text-xs font-semibold bg-slate-800 text-sky-400">补仓计算器</button>
+        <button id="toolTabT0" class="rounded-md py-2 text-xs font-semibold text-slate-400 hover:text-slate-200">做 T0 价格引擎</button>
+      </div>
+
+      <!-- Add-on Calculator -->
+      <div id="panelAddon" class="p-3.5 space-y-3.5">
+        <div class="grid grid-cols-2 gap-1 rounded-lg bg-[#0b0f19] p-1 border border-slate-800 text-[11px]">
+          <button id="modeAmount" class="rounded-md py-1 font-medium bg-sky-600 text-white">按补仓金额计算</button>
+          <button id="modeTarget" class="rounded-md py-1 font-medium text-slate-400">按目标成本反推</button>
+        </div>
+
+        <div class="space-y-2 rounded-lg border border-slate-800 bg-[#0e1525] p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-medium text-slate-300">当前持仓参数</span>
+            <button id="savePosBtn" class="rounded bg-slate-800 px-2 py-0.5 text-[10px] text-sky-400 hover:bg-slate-700">存入本地持仓</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">原成本价 (元)</label>
+              <input id="inpCost" type="number" step="0.01" class="w-full rounded border border-slate-700 bg-[#0b0f19] px-2 py-1.5 text-xs tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">原持仓 (股)</label>
+              <input id="inpShares" type="number" step="100" class="w-full rounded border border-slate-700 bg-[#0b0f19] px-2 py-1.5 text-xs tabular-nums" />
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-2 rounded-lg border border-slate-800 bg-[#0e1525] p-3">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[10px] text-slate-400">计划补仓价 (元)</label>
+              <button id="fillPriceBtn" class="text-[10px] text-sky-400 hover:underline">填入现价</button>
+            </div>
+            <input id="inpAddPrice" type="number" step="0.01" class="w-full rounded border border-slate-700 bg-[#0b0f19] px-2.5 py-1.5 text-xs tabular-nums" />
+          </div>
+          <div id="wrapBudget">
+            <label class="block text-[10px] text-slate-400 mb-1">补仓预算金额 (元)</label>
+            <input id="inpBudget" type="number" step="1000" value="20000" class="w-full rounded border border-slate-700 bg-[#0b0f19] px-2.5 py-1.5 text-xs tabular-nums" />
+          </div>
+          <div id="wrapTarget" class="hidden">
+            <label class="block text-[10px] text-slate-400 mb-1">期望目标成本价 (元)</label>
+            <input id="inpTargetCost" type="number" step="0.01" class="w-full rounded border border-slate-700 bg-[#0b0f19] px-2.5 py-1.5 text-xs tabular-nums" />
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-xs text-sky-300 cursor-pointer">
+          <span>在 K 线图绘制成本线</span>
+          <input id="chkCostLines" type="checkbox" checked class="accent-sky-500" />
+        </label>
+
+        <div id="addonResultBox" class="rounded-xl border border-slate-700/80 bg-[#161f30] p-3.5 space-y-2 text-xs tabular-nums"></div>
+      </div>
+
+      <!-- T0 Price Engine -->
+      <div id="panelT0" class="hidden p-3.5 space-y-3.5">
+        <div id="t0TechGrid" class="grid grid-cols-3 gap-2 rounded-lg border border-slate-800 bg-[#0e1525] p-2.5 text-center tabular-nums"></div>
+
+        <div class="space-y-2.5 rounded-lg border border-slate-800 bg-[#0e1525] p-3">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">做 T 股数 (股)</label>
+              <input id="inpT0Shares" type="number" step="100" value="200" class="w-full rounded border border-slate-700 bg-[#0b0f19] px-2 py-1.5 text-xs tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">佣金率 (万分之)</label>
+              <input id="inpCommBp" type="number" step="0.5" value="2.5" class="w-full rounded border border-slate-700 bg-[#0b0f19] px-2 py-1.5 text-xs tabular-nums" />
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+              <span>ATR 波动系数</span>
+              <span id="atrMulLabel" class="tabular-nums text-cyan-400">0.55 × ATR</span>
+            </div>
+            <input id="inpAtrMul" type="range" min="0.25" max="1.0" step="0.05" value="0.55" class="w-full accent-sky-500" />
+          </div>
+          <div class="text-[10px] text-slate-500">A 股税费：佣金最低¥5 + 卖出印花税 0.05% + 双向过户费 0.001%</div>
+        </div>
+
+        <label class="flex items-center justify-between rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300 cursor-pointer">
+          <span>在 K 线图绘制 T0 参考买卖线</span>
+          <input id="chkT0Lines" type="checkbox" checked class="accent-amber-500" />
+        </label>
+
+        <div id="t0ResultBox" class="space-y-2.5 tabular-nums"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Position Modal -->
+  <div id="posModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+    <form id="posForm" class="w-full max-w-sm rounded-xl border border-slate-700 bg-[#161f30] p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 id="modalTitle" class="text-sm font-semibold">编辑持仓</h3>
+        <button type="button" id="closeModalBtn" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">持仓成本价 (元)</label>
+        <input id="modalCost" type="number" step="0.01" required class="w-full rounded-lg border border-slate-700 bg-[#0b0f19] px-3 py-2 text-sm tabular-nums" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">持仓股数 (股)</label>
+        <input id="modalShares" type="number" step="100" required class="w-full rounded-lg border border-slate-700 bg-[#0b0f19] px-3 py-2 text-sm tabular-nums" />
+      </div>
+      <div class="flex justify-between pt-2">
+        <button type="button" id="deletePosModalBtn" class="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10">删除持仓</button>
+        <div class="flex gap-2">
+          <button type="button" id="cancelModalBtn" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300">取消</button>
+          <button type="submit" class="rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-sky-500">保存持仓</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Pure Browser Keyless Live Data Engine (Zero CORS via JSONP/Script)
+    //    - Real-time Quotes & 5Y QFQ K-lines: Tencent Finance (qt.gtimg.cn / web.ifzq.gtimg.cn)
+    //    - Real-time Announcements: Eastmoney (np-anotice-stock.eastmoney.com)
+    //    - Live Stock Search: Tencent Smartbox (smartbox.gtimg.cn)
+    // =========================================================================
+    let seqId = 0;
+
+    function normalizeCode(raw) {
+      const s = String(raw || '').trim().toUpperCase();
+      if (s.includes('.')) return s;
+      const digits = s.replace(/\D/g, '');
+      if (digits.length !== 6) return s;
+      if (digits.startsWith('6') || digits.startsWith('9')) return `${digits}.SH`;
+      if (digits.startsWith('4') || digits.startsWith('8')) return `${digits}.BJ`;
+      return `${digits}.SZ`;
+    }
+
+    function toTxSym(code) {
+      const norm = normalizeCode(code);
+      const [digits, mkt] = norm.split('.');
+      return `${(mkt || 'SH').toLowerCase()}${digits}`;
+    }
+
+    function loadScript(url, charset) {
+      return new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = url;
+        if (charset) sc.charset = charset;
+        sc.async = true;
+        const timer = setTimeout(() => { sc.remove(); reject(new Error('timeout')); }, 10000);
+        sc.onload = () => { clearTimeout(timer); sc.remove(); resolve(); };
+        sc.onerror = () => { clearTimeout(timer); sc.remove(); reject(new Error('script_error')); };
+        document.head.appendChild(sc);
+      });
+    }
+
+    function loadJsonp(urlBuilder, cbParam = 'cb') {
+      return new Promise((resolve, reject) => {
+        const cbName = `__ashare_cb_${Date.now()}_${++seqId}`;
+        const sc = document.createElement('script');
+        const timer = setTimeout(() => { cleanup(); reject(new Error('jsonp_timeout')); }, 10000);
+        function cleanup() { clearTimeout(timer); delete window[cbName]; sc.remove(); }
+        window[cbName] = (data) => { cleanup(); resolve(data); };
+        sc.src = urlBuilder(cbName);
+        sc.async = true;
+        sc.onerror = () => { cleanup(); reject(new Error('jsonp_error')); };
+        document.head.appendChild(sc);
+      });
+    }
+
+    async function fetchLiveSnapshots(codes) {
+      if (!codes.length) return [];
+      const syms = Array.from(new Set(codes.map(toTxSym)));
+      await loadScript(`https://qt.gtimg.cn/q=${syms.join(',')}`, 'gbk');
+      const snaps = [];
+      for (const sym of syms) {
+        const raw = window[`v_${sym}`];
+        if (!raw) continue;
+        const f = String(raw).split('~');
+        if (f.length < 39 || !f[2]) continue;
+        const norm = normalizeCode(f[2]);
+        const price = parseFloat(f[3]) || 0;
+        const prevClose = parseFloat(f[4]) || price;
+        const open = parseFloat(f[5]) || prevClose;
+        const volHands = parseFloat(f[6]) || 0;
+        const change = parseFloat(f[31]) || (price - prevClose);
+        const changePct = parseFloat(f[32]) || (prevClose ? ((price - prevClose) / prevClose) * 100 : 0);
+        const high = parseFloat(f[33]) || price;
+        const low = parseFloat(f[34]) || price;
+        const amtWan = parseFloat(f[37]) || 0;
+        const turnoverRate = f[38] ? parseFloat(f[38]) : null;
+        const tsRaw = f[30] || '';
+        const ts = tsRaw.length >= 14
+          ? `${tsRaw.slice(0,4)}-${tsRaw.slice(4,6)}-${tsRaw.slice(6,8)} ${tsRaw.slice(8,10)}:${tsRaw.slice(10,12)}:${tsRaw.slice(12,14)}`
+          : new Date().toLocaleString('zh-CN');
+        snaps.push({
+          code: norm,
+          name: f[1] || norm,
+          price: Number((price || prevClose).toFixed(2)),
+          prev_close: Number(prevClose.toFixed(2)),
+          open: Number(open.toFixed(2)),
+          high: Number(high.toFixed(2)),
+          low: Number(low.toFixed(2)),
+          change: Number(change.toFixed(2)),
+          change_pct: Number(changePct.toFixed(2)),
+          volume: volHands * 100,
+          amount: amtWan * 10000,
+          turnover_rate: turnoverRate != null && !Number.isNaN(turnoverRate) ? Number(turnoverRate.toFixed(2)) : null,
+          timestamp: ts,
+        });
+      }
+      return snaps;
+    }
+
+    async function fetchKlineChunk(txSym, startStr, endStr) {
+      const varName = `__kline_${++seqId}`;
+      await loadScript(`https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?_var=${varName}&param=${txSym},day,${startStr},${endStr},640,qfq`);
+      const payload = window[varName];
+      delete window[varName];
+      const symData = payload?.data?.[txSym] || {};
+      const rows = symData.qfqday || symData.day || [];
+      return rows.filter(r => Array.isArray(r) && r.length >= 6).map(r => ({
+        time: String(r[0]).slice(0, 10),
+        open: parseFloat(r[1]),
+        close: parseFloat(r[2]),
+        high: parseFloat(r[3]),
+        low: parseFloat(r[4]),
+        volume: parseFloat(r[5]) * 100,
+      }));
+    }
+
+    async function fetchLiveKlines5Y(code) {
+      const txSym = toTxSym(code);
+      const today = new Date();
+      const fmtDate = (d) => d.toISOString().slice(0, 10);
+      const mid = new Date(today.getTime() - 915 * 86400000);
+      const midNext = new Date(mid.getTime() + 86400000);
+      const start = new Date(today.getTime() - (365 * 5 + 10) * 86400000);
+      const [c1, c2] = await Promise.all([
+        fetchKlineChunk(txSym, fmtDate(start), fmtDate(mid)),
+        fetchKlineChunk(txSym, fmtDate(midNext), fmtDate(today)),
+      ]);
+      const map = new Map();
+      for (const b of [...c1, ...c2]) map.set(b.time, b);
+      return Array.from(map.values()).sort((a, b) => a.time.localeCompare(b.time));
+    }
+
+    const EVENT_KEYWORDS = [
+      '增持','减持','回购','股东大会','股东会','分红','派息','除权','除息','利润分配','送转',
+      '解禁','限售','业绩预告','业绩快报','年度报告','半年度报告','季度报告','年报','季报'
+    ];
+
+    function classifyEvent(code, stockName, eventDate, title, summary, artCode) {
+      const text = `${title} ${summary}`;
+      let category = 'earnings', subType = '财报披露', badge = '绩', sentiment = '中性', isHighVol = false;
+      if (/解禁|限售/.test(text)) {
+        category = 'lockup_unlock'; subType = '限售解禁'; badge = '解'; sentiment = '风险'; isHighVol = true;
+      } else if (/分红|派息|除权|除息|利润分配|送转/.test(text)) {
+        category = 'dividend'; subType = '分红除权'; badge = '息'; sentiment = '利好';
+      } else if (/股东大会|股东会/.test(text)) {
+        category = 'shareholder_meeting'; subType = '股东大会'; badge = '会'; sentiment = '中性';
+      } else if (/减持|增持|回购/.test(text)) {
+        category = 'insider_buyback';
+        if (text.includes('减持')) { subType = '减持'; badge = '减'; sentiment = '风险'; isHighVol = true; }
+        else if (text.includes('回购')) { subType = '回购'; badge = '购'; sentiment = '利好'; }
+        else { subType = '增持'; badge = '增'; sentiment = '利好'; }
+      } else {
+        category = 'earnings';
+        subType = /预告|快报/.test(text) ? '业绩预告' : '财报披露';
+        badge = '绩';
+        isHighVol = true;
+        if (/预增|扭亏|增长|超预期|大增|新高/.test(text)) sentiment = '利好';
+        else if (/预减|首亏|续亏|下滑|下降|亏损|下修/.test(text)) sentiment = '风险';
+      }
+      const digits = normalizeCode(code).split('.')[0];
+      return {
+        id: `${code}|${eventDate}|${artCode || title.slice(0, 20)}`,
+        code: normalizeCode(code),
+        stock_name: stockName,
+        date: eventDate,
+        title,
+        summary,
+        category,
+        sub_type: subType,
+        chart_badge: badge,
+        sentiment,
+        is_high_volatility: isHighVol,
+        url: artCode ? `https://data.eastmoney.com/notices/detail/${digits}/${artCode}.html` : null,
+      };
+    }
+
+    async function fetchLiveAnnouncements(code, stockName) {
+      const digits = normalizeCode(code).split('.')[0];
+      const payload = await loadJsonp((cb) =>
+        `https://np-anotice-stock.eastmoney.com/api/security/ann?cb=${cb}&sr=-1&page_size=50&page_index=1&ann_type=A&stock_list=${digits}`
+      );
+      const list = payload?.data?.list || [];
+      const seen = new Set();
+      const out = [];
+      for (const row of list) {
+        const title = String(row.title_ch || row.title || '').trim();
+        if (!title) continue;
+        const cols = (row.columns || []).map(c => c.column_name || '').join(' ');
+        const combined = `${title} ${cols}`;
+        if (!EVENT_KEYWORDS.some(k => combined.includes(k))) continue;
+        const dt = String(row.notice_date || row.display_time || '').slice(0, 10);
+        if (!dt) continue;
+        const ev = classifyEvent(code, stockName, dt, title, cols ? `[${cols.trim()}] ${title}` : title, row.art_code);
+        if (!seen.has(ev.id)) { seen.add(ev.id); out.push(ev); }
+      }
+      return out.sort((a, b) => b.date.localeCompare(a.date));
+    }
+
+    async function searchLiveStocks(q) {
+      if (!q.trim()) return [];
+      await loadScript(`https://smartbox.gtimg.cn/s3/?v=2&q=${encodeURIComponent(q.trim())}&t=gp`);
+      const raw = String(window.v_hint || '');
+      if (!raw || raw === 'N') return [];
+      const items = [];
+      for (const entry of raw.split('^')) {
+        const p = entry.split('~');
+        if (p.length < 5) continue;
+        const mkt = p[0].toLowerCase();
+        const digits = p[1];
+        if (!['sh', 'sz', 'bj'].includes(mkt) || !/^\d{6}$/.test(digits)) continue;
+        if (!String(p[4]).includes('GP')) continue;
+        const name = p[2].replace(/\\u([\da-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+        items.push({ code: `${digits}.${mkt.toUpperCase()}`, name, market: mkt.toUpperCase() });
+        if (items.length >= 8) break;
+      }
+      return items;
+    }
+
+    // =========================================================================
+    // 2. Pure In-Memory Technical Indicators (MA5/20/60, MACD, RSI14, ATR20)
+    // =========================================================================
+    function computeIndicators(rawBars) {
+      const n = rawBars.length;
+      if (!n) return { klines: [], technicals: { support_level: 0, resistance_level: 0, latest_atr20: 0 } };
+      const closes = rawBars.map(b => b.close);
+      const sma = (arr, p) => arr.map((_, i) => {
+        if (i < p - 1) return null;
+        let s = 0; for (let j = i - p + 1; j <= i; j++) s += arr[j];
+        return Number((s / p).toFixed(2));
+      });
+      const ema = (arr, p) => {
+        const k = 2 / (p + 1), out = [arr[0]];
+        for (let i = 1; i < arr.length; i++) out.push(arr[i] * k + out[i - 1] * (1 - k));
+        return out;
+      };
+      const ma5 = sma(closes, 5), ma20 = sma(closes, 20), ma60 = sma(closes, 60);
+      const e12 = ema(closes, 12), e26 = ema(closes, 26);
+      const difRaw = e12.map((v, i) => v - e26[i]);
+      const deaRaw = ema(difRaw, 9);
+      const histRaw = difRaw.map((v, i) => (v - deaRaw[i]) * 2);
+
+      const rsi14 = new Array(n).fill(null);
+      if (n > 14) {
+        let g = 0, l = 0;
+        for (let i = 1; i <= 14; i++) { const d = closes[i] - closes[i - 1]; g += Math.max(d, 0); l += Math.max(-d, 0); }
+        let ag = g / 14, al = l / 14;
+        const calcR = (a, b) => b === 0 ? (a > 0 ? 100 : 50) : 100 - 100 / (1 + a / b);
+        rsi14[14] = Number(calcR(ag, al).toFixed(2));
+        for (let i = 15; i < n; i++) {
+          const d = closes[i] - closes[i - 1];
+          ag = (ag * 13 + Math.max(d, 0)) / 14;
+          al = (al * 13 + Math.max(-d, 0)) / 14;
+          rsi14[i] = Number(calcR(ag, al).toFixed(2));
+        }
+      }
+
+      const atr20 = new Array(n).fill(null);
+      if (n >= 20) {
+        const trs = rawBars.map((b, i) => i === 0 ? b.high - b.low : Math.max(b.high - b.low, Math.abs(b.high - rawBars[i - 1].close), Math.abs(b.low - rawBars[i - 1].close)));
+        let atr = trs.slice(0, 20).reduce((a, b) => a + b, 0) / 20;
+        atr20[19] = Number(atr.toFixed(3));
+        for (let i = 20; i < n; i++) { atr = (atr * 19 + trs[i]) / 20; atr20[i] = Number(atr.toFixed(3)); }
+      }
+
+      const klines = rawBars.map((b, i) => {
+        let signal = null;
+        if (i > 0 && ma5[i] != null && ma20[i] != null && ma5[i - 1] != null && ma20[i - 1] != null) {
+          const prev = ma5[i - 1] - ma20[i - 1], curr = ma5[i] - ma20[i];
+          if (prev <= 0 && curr > 0 && histRaw[i] >= 0) signal = 'buy';
+          else if (prev >= 0 && curr < 0 && histRaw[i] <= 0) signal = 'sell';
+        }
+        return {
+          ...b,
+          ma5: ma5[i], ma20: ma20[i], ma60: ma60[i],
+          macd_dif: i >= 25 ? Number(difRaw[i].toFixed(3)) : null,
+          macd_dea: i >= 25 ? Number(deaRaw[i].toFixed(3)) : null,
+          macd_hist: i >= 25 ? Number(histRaw[i].toFixed(3)) : null,
+          rsi14: rsi14[i],
+          atr20: atr20[i],
+          signal,
+        };
+      });
+
+      const last = klines[n - 1];
+      const rec20 = klines.slice(-20);
+      const low20 = Math.min(...rec20.map(b => b.low));
+      const high20 = Math.max(...rec20.map(b => b.high));
+      const pivot = (last.high + last.low + last.close) / 3;
+      const s1 = 2 * pivot - last.high;
+      const r1 = 2 * pivot - last.low;
+      let sup = Number(Math.max(low20, Math.min(s1, last.close * 0.985)).toFixed(2));
+      let res = Number(Math.min(high20, Math.max(r1, last.close * 1.015)).toFixed(2));
+      if (sup >= last.close) sup = Number((last.close - (last.atr20 || last.close * 0.015) * 0.6).toFixed(2));
+      if (res <= last.close) res = Number((last.close + (last.atr20 || last.close * 0.015) * 0.6).toFixed(2));
+
+      return {
+        klines,
+        technicals: {
+          latest_ma5: last.ma5, latest_ma20: last.ma20, latest_ma60: last.ma60,
+          latest_rsi14: last.rsi14, latest_atr20: last.atr20,
+          support_level: sup, resistance_level: res, pivot_price: Number(pivot.toFixed(2)),
+        },
+      };
+    }
+
+    function detectRecent7dRisks(events) {
+      const now = Date.now();
+      return events.filter(ev => {
+        if (!ev.is_high_volatility) return false;
+        const t = Date.parse(ev.date);
+        return !Number.isNaN(t) && Math.abs(now - t) <= 7 * 86400000;
+      });
+    }
+
+    // =========================================================================
+    // 3. App State & localStorage Persistence
+    // =========================================================================
+    const STORAGE = {
+      PORTFOLIO: 'ashare_analyzer_portfolio_v1',
+      WATCHLIST: 'ashare_analyzer_watchlist_v1',
+      READ: 'ashare_analyzer_read_events_v1',
+    };
+    const DEFAULT_PORTFOLIO = [
+      { code: '600519.SH', name: '贵州茅台', costPrice: 1580.0, shares: 100 },
+      { code: '300750.SZ', name: '宁德时代', costPrice: 256.8, shares: 400 },
+      { code: '601318.SH', name: '中国平安', costPrice: 52.4, shares: 1000 },
+    ];
+    const DEFAULT_WATCHLIST = [
+      { code: '600519.SH', name: '贵州茅台' },
+      { code: '300750.SZ', name: '宁德时代' },
+      { code: '601318.SH', name: '中国平安' },
+      { code: '002594.SZ', name: '比亚迪' },
+      { code: '688981.SH', name: '中芯国际' },
+      { code: '000001.SZ', name: '平安银行' },
+    ];
+
+    const readLS = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; } };
+    const writeLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+    const state = {
+      portfolio: readLS(STORAGE.PORTFOLIO, DEFAULT_PORTFOLIO),
+      watchlist: readLS(STORAGE.WATCHLIST, DEFAULT_WATCHLIST),
+      readIds: new Set(readLS(STORAGE.READ, [])),
+      selectedCode: '600519.SH',
+      sidebarTab: 'portfolio',
+      radarTab: 'radar',
+      catFilter: 'all',
+      sentFilter: 'all',
+      range: '1Y',
+      subInd: 'macd',
+      toggles: { ma5: true, ma20: true, ma60: true, signals: true, events: true },
+      addonMode: 'amount',
+      snapshots: {},
+      portfolioEvents: [],
+      analysis: null,
+      modalTarget: null,
+      charts: { main: null, sub: null, candle: null, priceLines: [] },
+    };
+    state.selectedCode = state.portfolio[0]?.code || state.watchlist[0]?.code || '600519.SH';
+    const RANGE_DAYS = { '3M': 65, '6M': 130, '1Y': 250, '3Y': 750, '5Y': 1300 };
+    const changeColor = (v) => v > 0 ? 'text-red-400' : v < 0 ? 'text-emerald-400' : 'text-slate-400';
+
+    function formatSignedPct(change, pct) {
+      if (pct > 0) return `+${pct.toFixed(2)}%`;
+      if (pct < 0) return `${pct.toFixed(2)}%`;
+      if (change < 0) return `-0.00%`;
+      return `0.00%`;
+    }
+
+    function showToast(msg) {
+      let el = document.getElementById('globalToast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'globalToast';
+        el.className = 'fixed bottom-5 right-5 z-50 rounded-lg border border-sky-500/40 bg-[#161f30]/95 px-4 py-2 text-xs font-medium text-sky-300 shadow-2xl transition-opacity duration-300';
+        document.body.appendChild(el);
+      }
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+    }
+
+    function focusChartOnDate(dateStr) {
+      const a = state.analysis;
+      if (!a || !state.charts.main || !a.klines.length) return;
+      const idx = a.klines.findIndex(b => b.time >= dateStr);
+      if (idx < 0) return;
+      const from = Math.max(0, idx - 45);
+      const to = Math.min(a.klines.length + 3, idx + 45);
+      state.charts.main.timeScale().setVisibleLogicalRange({ from, to });
+      const evs = a.events.filter(e => e.date === dateStr);
+      const tip = document.getElementById('eventTooltip');
+      if (evs.length && tip) {
+        tip.classList.remove('hidden');
+        tip.innerHTML = `<div class="text-[11px] font-semibold text-sky-400">${dateStr} 定位事件 (${evs.length})</div>` +
+          evs.map(ev => `
+            <div class="border-t border-slate-800 pt-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="rounded px-1.5 py-0.5 text-[10px] font-bold ${ev.sentiment === '风险' ? 'bg-red-500/20 text-red-400' : ev.sentiment === '利好' ? 'bg-amber-500/20 text-amber-300' : 'bg-sky-500/20 text-sky-300'}">${ev.chart_badge} · ${ev.sentiment}</span>
+                <span class="text-xs font-medium text-slate-100">${ev.title}</span>
+              </div>
+              <p class="mt-0.5 text-[11px] text-slate-400">${ev.summary}</p>
+            </div>`).join('');
+      }
+    }
+
+    function computeUnreadByCode() {
+      const counts = {};
+      const now = Date.now(), win = 14 * 86400000;
+      for (const ev of state.portfolioEvents) {
+        if (state.readIds.has(ev.id)) continue;
+        if (ev.sentiment === '中性' && !ev.is_high_volatility) continue;
+        const t = Date.parse(ev.date);
+        if (!Number.isNaN(t) && Math.abs(now - t) <= win) counts[ev.code] = (counts[ev.code] || 0) + 1;
+      }
+      return counts;
+    }
+
+    function renderSidebar() {
+      const unread = computeUnreadByCode();
+      document.getElementById('tabPortfolio').textContent = `持仓股 (${state.portfolio.length})`;
+      document.getElementById('tabWatchlist').textContent = `自选股 (${state.watchlist.length})`;
+      document.getElementById('tabPortfolio').className = `rounded-md py-1.5 text-xs font-medium ${state.sidebarTab === 'portfolio' ? 'bg-slate-800 text-sky-400' : 'text-slate-400 hover:text-slate-200'}`;
+      document.getElementById('tabWatchlist').className = `rounded-md py-1.5 text-xs font-medium ${state.sidebarTab === 'watchlist' ? 'bg-slate-800 text-amber-400' : 'text-slate-400 hover:text-slate-200'}`;
+
+      const sumEl = document.getElementById('portfolioSummary');
+      if (state.sidebarTab === 'portfolio') {
+        sumEl.classList.remove('hidden');
+        let mv = 0, cost = 0;
+        for (const p of state.portfolio) {
+          const px = state.snapshots[p.code]?.price ?? p.costPrice;
+          mv += px * p.shares; cost += p.costPrice * p.shares;
+        }
+        const pnl = mv - cost, pct = cost > 0 ? (pnl / cost) * 100 : 0;
+        sumEl.innerHTML = `
+          <div class="flex justify-between text-[11px] text-slate-400">
+            <span>本地持仓总市值</span>
+            <span class="tabular-nums text-slate-200">¥${Math.round(mv).toLocaleString('zh-CN')}</span>
+          </div>
+          <div class="mt-1 flex justify-between text-xs">
+            <span class="text-slate-400">持仓浮盈</span>
+            <span class="font-semibold tabular-nums ${changeColor(pnl)}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(1)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)</span>
+          </div>`;
+      } else {
+        sumEl.classList.add('hidden');
+      }
+
+      const listEl = document.getElementById('stockList');
+      const heldSet = new Set(state.portfolio.map(p => p.code));
+      const items = state.sidebarTab === 'portfolio' ? state.portfolio : state.watchlist;
+      listEl.innerHTML = items.map(it => {
+        const snap = state.snapshots[it.code];
+        const px = snap?.price ?? it.costPrice ?? 0;
+        const chg = snap?.change_pct ?? 0;
+        const sel = state.selectedCode === it.code;
+        const dot = (unread[it.code] || 0) > 0 ? `<span title="${unread[it.code]} 条未读重要动态" class="inline-flex h-2 w-2 shrink-0 rounded-full bg-red-500"></span>` : '';
+        const badgeCls = chg > 0 ? 'bg-red-500/15 text-red-400' : chg < 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-700/50 text-slate-300';
+        const extra = state.sidebarTab === 'portfolio'
+          ? `<div class="mt-1 flex justify-between text-[11px] text-slate-400 tabular-nums">
+               <span>成本 ${it.costPrice.toFixed(2)} · ${it.shares}股</span>
+               <span class="${changeColor(px - it.costPrice)}">${px >= it.costPrice ? '+' : ''}${(((px - it.costPrice) / it.costPrice) * 100).toFixed(1)}%</span>
+             </div>` : '';
+        return `
+          <div data-code="${it.code}" class="stock-row group cursor-pointer px-3 py-2.5 ${sel ? 'bg-sky-500/10 border-l-2 border-l-sky-400' : 'hover:bg-slate-800/50 border-l-2 border-l-transparent'}">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="truncate text-sm font-semibold">${snap?.name || it.name}</span>
+                ${state.sidebarTab === 'watchlist' && heldSet.has(it.code) ? '<span class="rounded bg-sky-500/15 px-1 text-[10px] text-sky-400">持</span>' : ''}
+                ${dot}
+              </div>
+              <span class="text-sm font-semibold tabular-nums ${changeColor(chg)}">${px ? px.toFixed(2) : '--'}</span>
+            </div>
+            <div class="mt-1 flex items-center justify-between text-[11px] tabular-nums">
+              <span class="text-slate-400">${it.code}</span>
+              <div class="flex items-center gap-2">
+                <span class="rounded px-1.5 py-0.5 font-medium ${badgeCls}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</span>
+                <button data-edit="${it.code}" data-name="${snap?.name || it.name}" class="edit-pos-btn text-slate-500 hover:text-sky-400" title="编辑持仓">✎</button>
+              </div>
+            </div>
+            ${extra}
+          </div>`;
+      }).join('');
+
+      listEl.querySelectorAll('.stock-row').forEach(el => el.addEventListener('click', () => selectStock(el.dataset.code)));
+      listEl.querySelectorAll('.edit-pos-btn').forEach(btn => btn.addEventListener('click', (e) => {
+        e.stopPropagation(); openPosModal(btn.dataset.edit, btn.dataset.name);
+      }));
+    }
+
+    function openPosModal(code, name) {
+      const existing = state.portfolio.find(p => p.code === code);
+      state.modalTarget = { code, name };
+      document.getElementById('modalTitle').textContent = `${name} (${code})`;
+      document.getElementById('modalCost').value = existing ? existing.costPrice : (state.snapshots[code]?.price || '');
+      document.getElementById('modalShares').value = existing ? existing.shares : 100;
+      document.getElementById('deletePosModalBtn').style.display = existing ? 'inline-flex' : 'none';
+      document.getElementById('posModal').classList.remove('hidden');
+    }
+
+    function renderQuoteHeader() {
+      const a = state.analysis;
+      if (!a) return;
+      const s = a.snapshot;
+      document.getElementById('dataSourceBadge').textContent = `实时开盘直连 · ${s.timestamp}`;
+      document.getElementById('quoteHeader').innerHTML = `
+        <div class="flex items-baseline gap-3">
+          <h2 class="text-lg font-bold text-white">${s.name}</h2>
+          <span class="text-xs text-slate-400 tabular-nums">${a.code}</span>
+          <div class="flex items-baseline gap-2 tabular-nums ${changeColor(s.change)}">
+            <span class="text-2xl font-bold">${s.price.toFixed(2)}</span>
+            <span class="text-xs font-semibold">${s.change > 0 ? '+' : ''}${s.change.toFixed(2)} (${formatSignedPct(s.change, s.change_pct)})</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-400 tabular-nums">
+          <span>今开 <strong class="text-slate-200">${s.open.toFixed(2)}</strong></span>
+          <span>最高 <strong class="text-red-400">${s.high.toFixed(2)}</strong></span>
+          <span>最低 <strong class="text-emerald-400">${s.low.toFixed(2)}</strong></span>
+          <span>ATR20 <strong class="text-cyan-400">${a.technicals.latest_atr20?.toFixed(2) ?? '--'}</strong></span>
+          <span>RSI14 <strong class="text-purple-400">${a.technicals.latest_rsi14?.toFixed(1) ?? '--'}</strong></span>
+          ${s.turnover_rate != null ? `<span>换手 <strong class="text-slate-200">${s.turnover_rate}%</strong></span>` : ''}
+        </div>`;
+    }
+
+    function renderCharts() {
+      const a = state.analysis;
+      if (!a || !a.klines.length) return;
+      const mainEl = document.getElementById('mainChart'), subEl = document.getElementById('subChart');
+      if (state.charts.main) state.charts.main.remove();
+      if (state.charts.sub) state.charts.sub.remove();
+      state.charts.priceLines = [];
+
+      const common = {
+        layout: { background: { type: LightweightCharts.ColorType.Solid, color: '#0b0f19' }, textColor: '#94a3b8', fontSize: 11 },
+        grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        rightPriceScale: { borderColor: '#1f2937' },
+      };
+
+      const mainChart = LightweightCharts.createChart(mainEl, { ...common, width: mainEl.clientWidth, height: 350, timeScale: { borderColor: '#1f2937' } });
+      const subChart = LightweightCharts.createChart(subEl, { ...common, width: subEl.clientWidth, height: 115, timeScale: { borderColor: '#1f2937' } });
+
+      const candle = mainChart.addSeries(LightweightCharts.CandlestickSeries, {
+        upColor: '#ef4444', downColor: '#10b981', borderUpColor: '#ef4444', borderDownColor: '#10b981', wickUpColor: '#ef4444', wickDownColor: '#10b981',
+      });
+      candle.setData(a.klines.map(b => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close })));
+
+      if (state.toggles.ma5) {
+        const s = mainChart.addSeries(LightweightCharts.LineSeries, { color: '#f59e0b', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+        s.setData(a.klines.filter(b => b.ma5 != null).map(b => ({ time: b.time, value: b.ma5 })));
+      }
+      if (state.toggles.ma20) {
+        const s = mainChart.addSeries(LightweightCharts.LineSeries, { color: '#38bdf8', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+        s.setData(a.klines.filter(b => b.ma20 != null).map(b => ({ time: b.time, value: b.ma20 })));
+      }
+      if (state.toggles.ma60) {
+        const s = mainChart.addSeries(LightweightCharts.LineSeries, { color: '#a855f7', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+        s.setData(a.klines.filter(b => b.ma60 != null).map(b => ({ time: b.time, value: b.ma60 })));
+      }
+
+      const markers = [];
+      if (state.toggles.signals) {
+        for (const b of a.klines) {
+          if (b.signal === 'buy') markers.push({ time: b.time, position: 'belowBar', color: '#ef4444', shape: 'arrowUp', text: '买' });
+          if (b.signal === 'sell') markers.push({ time: b.time, position: 'aboveBar', color: '#10b981', shape: 'arrowDown', text: '卖' });
+        }
+      }
+      const dateSet = new Set(a.klines.map(b => b.time));
+      const eventsByDate = new Map();
+      for (const ev of a.events) {
+        if (!eventsByDate.has(ev.date)) eventsByDate.set(ev.date, []);
+        eventsByDate.get(ev.date).push(ev);
+        if (state.toggles.events && dateSet.has(ev.date)) {
+          markers.push({
+            time: ev.date,
+            position: ev.sentiment === '风险' ? 'aboveBar' : 'belowBar',
+            color: ev.sentiment === '风险' ? '#f43f5e' : ev.sentiment === '利好' ? '#f59e0b' : '#38bdf8',
+            shape: 'circle',
+            text: ev.chart_badge,
+          });
+        }
+      }
+      markers.sort((x, y) => String(x.time).localeCompare(String(y.time)));
+      LightweightCharts.createSeriesMarkers(candle, markers);
+
+      if (state.subInd === 'macd') {
+        const h = subChart.addSeries(LightweightCharts.HistogramSeries, { priceLineVisible: false, lastValueVisible: false });
+        h.setData(a.klines.filter(b => b.macd_hist != null).map(b => ({ time: b.time, value: b.macd_hist, color: b.macd_hist >= 0 ? 'rgba(239,68,68,0.65)' : 'rgba(16,185,129,0.65)' })));
+        const d1 = subChart.addSeries(LightweightCharts.LineSeries, { color: '#f59e0b', lineWidth: 1, priceLineVisible: false });
+        d1.setData(a.klines.filter(b => b.macd_dif != null).map(b => ({ time: b.time, value: b.macd_dif })));
+        const d2 = subChart.addSeries(LightweightCharts.LineSeries, { color: '#38bdf8', lineWidth: 1, priceLineVisible: false });
+        d2.setData(a.klines.filter(b => b.macd_dea != null).map(b => ({ time: b.time, value: b.macd_dea })));
+      } else {
+        const r = subChart.addSeries(LightweightCharts.LineSeries, { color: '#a855f7', lineWidth: 2, priceLineVisible: false });
+        r.setData(a.klines.filter(b => b.rsi14 != null).map(b => ({ time: b.time, value: b.rsi14 })));
+      }
+
+      let syncing = false;
+      mainChart.timeScale().subscribeVisibleLogicalRangeChange(lr => { if (!syncing && lr) { syncing = true; subChart.timeScale().setVisibleLogicalRange(lr); syncing = false; } });
+      subChart.timeScale().subscribeVisibleLogicalRangeChange(lr => { if (!syncing && lr) { syncing = true; mainChart.timeScale().setVisibleLogicalRange(lr); syncing = false; } });
+
+      const barMap = new Map(a.klines.map(b => [b.time, b]));
+      const updateLegend = (bar) => {
+        if (!bar) return;
+        document.getElementById('legendBar').innerHTML = `
+          <span class="font-medium text-slate-300">${bar.time}</span>
+          <span>开 <strong class="text-slate-100">${bar.open.toFixed(2)}</strong></span>
+          <span>高 <strong class="text-red-400">${bar.high.toFixed(2)}</strong></span>
+          <span>低 <strong class="text-emerald-400">${bar.low.toFixed(2)}</strong></span>
+          <span>收 <strong class="text-slate-100">${bar.close.toFixed(2)}</strong></span>
+          ${bar.ma5 != null ? `<span class="text-amber-400">MA5 ${bar.ma5.toFixed(2)}</span>` : ''}
+          ${bar.ma20 != null ? `<span class="text-sky-400">MA20 ${bar.ma20.toFixed(2)}</span>` : ''}
+          ${bar.ma60 != null ? `<span class="text-purple-400">MA60 ${bar.ma60.toFixed(2)}</span>` : ''}
+          ${bar.atr20 != null ? `<span class="text-cyan-400">ATR20 ${bar.atr20.toFixed(2)}</span>` : ''}`;
+      };
+      updateLegend(a.klines[a.klines.length - 1]);
+
+      const tip = document.getElementById('eventTooltip');
+      mainChart.subscribeCrosshairMove(param => {
+        if (!param.time) { updateLegend(a.klines[a.klines.length - 1]); tip.classList.add('hidden'); return; }
+        const dt = String(param.time);
+        updateLegend(barMap.get(dt));
+        const evs = eventsByDate.get(dt) || [];
+        if (evs.length) {
+          tip.classList.remove('hidden');
+          tip.innerHTML = `<div class="text-[11px] font-semibold text-sky-400">${dt} 历史动态事件 (${evs.length})</div>` +
+            evs.map(ev => `
+              <div class="border-t border-slate-800 pt-1.5">
+                <div class="flex items-center gap-1.5">
+                  <span class="rounded px-1.5 py-0.5 text-[10px] font-bold ${ev.sentiment === '风险' ? 'bg-red-500/20 text-red-400' : ev.sentiment === '利好' ? 'bg-amber-500/20 text-amber-300' : 'bg-sky-500/20 text-sky-300'}">${ev.chart_badge} · ${ev.sentiment}</span>
+                  <span class="text-xs font-medium text-slate-100">${ev.title}</span>
+                </div>
+                <p class="mt-0.5 text-[11px] text-slate-400">${ev.summary}</p>
+              </div>`).join('');
+        } else {
+          tip.classList.add('hidden');
+        }
+      });
+
+      mainChart.subscribeClick(param => {
+        if (!param.time) return;
+        const bar = barMap.get(String(param.time));
+        if (!bar) return;
+        document.getElementById('inpAddPrice').value = bar.close.toFixed(2);
+        recalcTools();
+        showToast(`已将 ${bar.time} 收盘价 ¥${bar.close.toFixed(2)} 联动填入补仓测算`);
+      });
+
+      const total = a.klines.length;
+      mainChart.timeScale().setVisibleLogicalRange({ from: Math.max(0, total - RANGE_DAYS[state.range]), to: total + 3 });
+
+      state.charts.main = mainChart; state.charts.sub = subChart; state.charts.candle = candle;
+      recalcTools();
+    }
+
+    function updatePriceLines(costPrice, simCost, t0Buy, t0Sell) {
+      const candle = state.charts.candle;
+      if (!candle) return;
+      for (const l of state.charts.priceLines) { try { candle.removePriceLine(l); } catch {} }
+      state.charts.priceLines = [];
+      const showCost = document.getElementById('chkCostLines').checked;
+      const showT0 = document.getElementById('chkT0Lines').checked;
+      if (showCost && costPrice > 0) state.charts.priceLines.push(candle.createPriceLine({ price: costPrice, color: '#f59e0b', lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: '持仓成本' }));
+      if (showCost && simCost > 0) state.charts.priceLines.push(candle.createPriceLine({ price: simCost, color: '#38bdf8', lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Solid, axisLabelVisible: true, title: '补仓后成本' }));
+      if (showT0 && t0Buy > 0) state.charts.priceLines.push(candle.createPriceLine({ price: t0Buy, color: '#10b981', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: 'T0参考买' }));
+      if (showT0 && t0Sell > 0) state.charts.priceLines.push(candle.createPriceLine({ price: t0Sell, color: '#f43f5e', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: 'T0参考卖' }));
+    }
+
+    function recalcTools() {
+      const a = state.analysis;
+      if (!a) return;
+      const curPx = a.snapshot.price;
+      const cost = parseFloat(document.getElementById('inpCost').value) || 0;
+      const shares = parseInt(document.getElementById('inpShares').value, 10) || 0;
+      const addPx = parseFloat(document.getElementById('inpAddPrice').value) || curPx;
+      const budget = parseFloat(document.getElementById('inpBudget').value) || 0;
+      const targetCost = parseFloat(document.getElementById('inpTargetCost').value) || 0;
+
+      let simNewCost = 0;
+      const box = document.getElementById('addonResultBox');
+      if (state.addonMode === 'amount') {
+        if (cost > 0 && addPx > 0 && budget > 0) {
+          const addShares = Math.max(Math.floor(budget / (addPx * 100)) * 100, 100);
+          const actual = addShares * addPx, totShares = shares + addShares;
+          simNewCost = (cost * shares + actual) / totShares;
+          const dropPct = ((cost - simNewCost) / cost) * 100;
+          const risePct = Math.max(0, ((simNewCost - addPx) / addPx) * 100);
+          box.innerHTML = `
+            <div class="text-[11px] font-semibold text-slate-300">补仓模拟结果（按100股整手）</div>
+            <div class="flex justify-between"><span class="text-slate-400">补仓后新成本</span><span class="text-base font-bold text-sky-400">¥${simNewCost.toFixed(2)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">拟补股数 / 资金</span><span>${addShares}股 / ¥${Math.round(actual).toLocaleString('zh-CN')}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">补仓后总持仓</span><span>${totShares} 股</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">成本摊薄幅度</span><span class="text-emerald-400">-${dropPct.toFixed(2)}%</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">距回本需上涨</span><span class="text-amber-400">+${risePct.toFixed(2)}%</span></div>
+            <button id="applyAddonPlanBtn" type="button" class="mt-2 w-full rounded-lg bg-sky-600/90 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-500">按此方案更新本地持仓</button>`;
+          document.getElementById('applyAddonPlanBtn').onclick = () => {
+            applySimulatedPosition(Number(simNewCost.toFixed(2)), totShares);
+          };
+        } else {
+          box.innerHTML = '<div class="text-slate-500">请输入有效数值</div>';
+        }
+      } else {
+        if (addPx >= cost) box.innerHTML = '<div class="text-amber-400">补仓价需低于当前成本价才能摊薄成本</div>';
+        else if (targetCost <= addPx || targetCost >= cost) box.innerHTML = `<div class="text-amber-400">目标成本须介于 ${addPx.toFixed(2)} 与 ${cost.toFixed(2)} 之间</div>`;
+        else {
+          const exact = (shares * (cost - targetCost)) / (targetCost - addPx);
+          const lotShares = Math.ceil(exact / 100) * 100, req = lotShares * addPx;
+          simNewCost = (cost * shares + req) / (shares + lotShares);
+          box.innerHTML = `
+            <div class="text-[11px] font-semibold text-slate-300">目标成本反推方案</div>
+            <div class="flex justify-between"><span class="text-slate-400">需补仓股数（整手）</span><span class="text-base font-bold text-sky-400">${lotShares} 股</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">所需补仓资金</span><span class="font-semibold text-amber-300">¥${Math.round(req).toLocaleString('zh-CN')}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">补仓后实际均价</span><span>¥${simNewCost.toFixed(2)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">补仓后总持仓</span><span>${shares + lotShares} 股</span></div>
+            <button id="applyTargetPlanBtn" type="button" class="mt-2 w-full rounded-lg bg-sky-600/90 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-500">按此方案更新本地持仓</button>`;
+          document.getElementById('applyTargetPlanBtn').onclick = () => {
+            applySimulatedPosition(Number(simNewCost.toFixed(2)), shares + lotShares);
+          };
+        }
+      }
+
+      const atr = a.technicals.latest_atr20 || curPx * 0.02;
+      const sup = a.technicals.support_level, res = a.technicals.resistance_level;
+      document.getElementById('t0TechGrid').innerHTML = `
+        <div><div class="text-[10px] text-slate-400">20日 ATR</div><div class="mt-0.5 text-xs font-bold text-cyan-400">${atr.toFixed(2)}</div></div>
+        <div><div class="text-[10px] text-slate-400">支撑位</div><div class="mt-0.5 text-xs font-bold text-emerald-400">${sup.toFixed(2)}</div></div>
+        <div><div class="text-[10px] text-slate-400">压力位</div><div class="mt-0.5 text-xs font-bold text-red-400">${res.toFixed(2)}</div></div>`;
+
+      const t0Shares = Math.max(100, Math.floor((parseInt(document.getElementById('inpT0Shares').value, 10) || 200) / 100) * 100);
+      const commRate = (parseFloat(document.getElementById('inpCommBp').value) || 2.5) / 10000;
+      const atrMul = parseFloat(document.getElementById('inpAtrMul').value) || 0.55;
+      document.getElementById('atrMulLabel').textContent = `${atrMul.toFixed(2)} × ATR`;
+
+      const calcFees = (buyAmt, sellAmt) => Math.max(5, buyAmt * commRate) + Math.max(5, sellAmt * commRate) + sellAmt * 0.0005 + (buyAmt + sellAmt) * 0.00001;
+      const baseFee = calcFees(curPx * t0Shares, curPx * t0Shares);
+      const beSpread = baseFee / t0Shares, bePct = (beSpread / curPx) * 100;
+
+      const fBuy = Number(Math.max(0.01, ((curPx - atr * atrMul) + sup) / 2).toFixed(2));
+      const fSell = Number(Math.max(fBuy + beSpread * 1.5, ((curPx + atr * atrMul) + res) / 2).toFixed(2));
+      const fNet = (fSell - fBuy) * t0Shares - calcFees(fBuy * t0Shares, fSell * t0Shares);
+
+      const rSell = Number(Math.max(curPx + beSpread, (curPx + atr * atrMul) * 0.6 + res * 0.4).toFixed(2));
+      const rBuy = Number(Math.max(0.01, Math.min(rSell - beSpread * 1.5, (curPx - atr * atrMul) * 0.6 + sup * 0.4)).toFixed(2));
+      const rNet = (rSell - rBuy) * t0Shares - calcFees(rBuy * t0Shares, rSell * t0Shares);
+
+      document.getElementById('t0ResultBox').innerHTML = `
+        <div class="rounded-xl border border-slate-700/80 bg-[#161f30] p-3 text-xs">
+          <div class="flex justify-between"><span class="text-slate-400">单次双边总费用</span><span class="font-semibold">¥${baseFee.toFixed(2)}</span></div>
+          <div class="mt-1.5 flex justify-between"><span class="text-slate-400">保本价差</span><span class="font-bold text-amber-400">¥${beSpread.toFixed(3)} (${bePct.toFixed(2)}%)</span></div>
+        </div>
+        <div class="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3">
+          <div class="flex justify-between text-xs"><span class="font-bold text-emerald-300">正 T（先买后卖）</span><span class="text-emerald-400">净赚 ¥${fNet.toFixed(1)}</span></div>
+          <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded bg-[#0b0f19]/80 p-2"><div class="text-[10px] text-slate-400">参考低吸买价</div><div class="text-sm font-bold text-emerald-400">¥${fBuy.toFixed(2)}</div></div>
+            <div class="rounded bg-[#0b0f19]/80 p-2"><div class="text-[10px] text-slate-400">参考高抛卖价</div><div class="text-sm font-bold text-red-400">¥${fSell.toFixed(2)}</div></div>
+          </div>
+        </div>
+        <div class="rounded-xl border border-red-500/30 bg-red-950/20 p-3">
+          <div class="flex justify-between text-xs"><span class="font-bold text-red-300">倒 T（先卖后买）</span><span class="text-red-400">净赚 ¥${rNet.toFixed(1)}</span></div>
+          <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded bg-[#0b0f19]/80 p-2"><div class="text-[10px] text-slate-400">参考冲高卖价</div><div class="text-sm font-bold text-red-400">¥${rSell.toFixed(2)}</div></div>
+            <div class="rounded bg-[#0b0f19]/80 p-2"><div class="text-[10px] text-slate-400">参考回落接回价</div><div class="text-sm font-bold text-emerald-400">¥${rBuy.toFixed(2)}</div></div>
+          </div>
+        </div>`;
+
+      updatePriceLines(cost, simNewCost, fBuy, fSell);
+    }
+
+    function renderRiskBanner() {
+      const a = state.analysis, el = document.getElementById('riskBanner');
+      if (!a || !a.recent_7d_risk_events.length) { el.classList.add('hidden'); return; }
+      el.classList.remove('hidden');
+      el.innerHTML = `
+        <div class="text-xs font-bold text-red-300">⚠ 高波动风险提醒（近 7 日存在敏感事件）</div>
+        <div class="mt-1 space-y-1">
+          ${a.recent_7d_risk_events.map(ev => `
+            <div class="text-[11px] text-red-100/90">
+              <span class="mr-1 rounded bg-red-500/30 px-1 py-0.5 text-[10px] font-semibold text-red-200">${ev.sub_type}</span>
+              <span class="text-red-200/80 tabular-nums">[${ev.date}]</span> ${ev.title}
+            </div>`).join('')}
+        </div>
+        <p class="mt-1.5 text-[10px] text-amber-200/80">建议谨慎补仓或调宽做 T0 止损间距，谨防跳空缺口风险。</p>`;
+    }
+
+    function renderRadar() {
+      const list = state.radarTab === 'radar' ? state.portfolioEvents : (state.analysis?.events || []);
+      document.getElementById('radarTabAll').textContent = `持股动态雷达 (${state.portfolioEvents.length})`;
+      document.getElementById('radarTabCur').textContent = `${state.analysis?.name || '当前个股'}事件 (${state.analysis?.events.length || 0})`;
+      const filtered = list.filter(ev =>
+        (state.catFilter === 'all' || ev.category === state.catFilter) &&
+        (state.sentFilter === 'all' || ev.sentiment === state.sentFilter)
+      );
+      const el = document.getElementById('radarList');
+      if (!filtered.length) { el.innerHTML = '<div class="p-6 text-center text-xs text-slate-500">当前筛选条件下暂无动态事件</div>'; return; }
+      el.innerHTML = filtered.map(ev => `
+        <div data-code="${ev.code}" data-date="${ev.date}" class="radar-item flex cursor-pointer items-start gap-3 px-4 py-2.5 hover:bg-slate-800/50">
+          <div class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${ev.sentiment === '风险' ? 'bg-red-500/20 text-red-400' : ev.sentiment === '利好' ? 'bg-amber-500/20 text-amber-300' : 'bg-sky-500/15 text-sky-300'}">${ev.chart_badge}</div>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] font-semibold">${ev.stock_name}</span>
+              <span class="text-[11px] text-slate-500 tabular-nums">${ev.code}</span>
+              <span class="rounded px-1.5 py-0.5 text-[10px] font-semibold ${ev.sentiment === '风险' ? 'bg-red-500/20 text-red-400' : ev.sentiment === '利好' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-300'}">【${ev.sentiment}】</span>
+              <span class="rounded bg-slate-800/80 px-1.5 py-0.5 text-[10px] text-slate-400">${ev.sub_type}</span>
+              <span class="ml-auto text-[11px] text-slate-400 tabular-nums">${ev.date}</span>
+            </div>
+            <div class="mt-1 text-xs font-medium text-slate-100">
+              ${ev.title}
+              ${ev.url ? `<a href="${ev.url}" target="_blank" onclick="event.stopPropagation()" class="ml-1.5 text-[10px] text-sky-400 hover:underline">原文↗</a>` : ''}
+            </div>
+          </div>
+        </div>`).join('');
+      el.querySelectorAll('.radar-item').forEach(node => node.addEventListener('click', async () => {
+        const targetCode = node.dataset.code;
+        const targetDate = node.dataset.date;
+        if (state.selectedCode !== targetCode) {
+          await selectStock(targetCode);
+        }
+        if (targetDate) focusChartOnDate(targetDate);
+      }));
+    }
+
+    async function selectStock(code) {
+      const norm = normalizeCode(code);
+      state.selectedCode = norm;
+      renderSidebar();
+      document.getElementById('quoteHeader').innerHTML = `<div class="text-sm text-slate-400">正在拉取 ${norm} 实时行情与 5 年前复权 K 线...</div>`;
+      try {
+        const [snaps, rawBars] = await Promise.all([
+          fetchLiveSnapshots([norm]),
+          fetchLiveKlines5Y(norm),
+        ]);
+        const snap = snaps[0] || {
+          code: norm, name: norm,
+          price: rawBars[rawBars.length - 1]?.close || 0,
+          prev_close: rawBars[rawBars.length - 2]?.close || 0,
+          open: rawBars[rawBars.length - 1]?.open || 0,
+          high: rawBars[rawBars.length - 1]?.high || 0,
+          low: rawBars[rawBars.length - 1]?.low || 0,
+          change: 0, change_pct: 0, volume: 0, amount: 0, turnover_rate: null,
+          timestamp: new Date().toLocaleString('zh-CN'),
+        };
+        const events = await fetchLiveAnnouncements(norm, snap.name).catch(() => []);
+        const { klines, technicals } = computeIndicators(rawBars);
+        const risks = detectRecent7dRisks(events);
+
+        state.analysis = { code: norm, name: snap.name, snapshot: snap, klines, technicals, events, recent_7d_risk_events: risks };
+        state.snapshots[norm] = snap;
+        for (const ev of events) state.readIds.add(ev.id);
+        writeLS(STORAGE.READ, Array.from(state.readIds).slice(-500));
+
+        const pos = state.portfolio.find(p => p.code === norm);
+        const px = snap.price;
+        const cPrice = pos ? pos.costPrice : Number((px * 1.06).toFixed(2));
+        const cShares = pos ? pos.shares : 200;
+        document.getElementById('inpCost').value = cPrice.toFixed(2);
+        document.getElementById('inpShares').value = cShares;
+        document.getElementById('inpAddPrice').value = px.toFixed(2);
+        document.getElementById('inpTargetCost').value = ((cPrice + px) / 2).toFixed(2);
+        document.getElementById('inpT0Shares').value = Math.max(100, Math.min(cShares, 500));
+
+        renderSidebar(); renderQuoteHeader(); renderRiskBanner(); renderCharts(); renderRadar();
+      } catch (err) {
+        document.getElementById('quoteHeader').innerHTML = `<div class="text-xs text-red-400">拉取 ${norm} 实时数据失败，请点击右上角刷新重试。</div>`;
+      }
+    }
+
+    async function refreshBatchData() {
+      const allCodes = Array.from(new Set([...state.portfolio.map(p => p.code), ...state.watchlist.map(w => w.code), state.selectedCode]));
+      const portCodes = state.portfolio.length ? state.portfolio.map(p => p.code) : allCodes;
+      try {
+        const snaps = await fetchLiveSnapshots(allCodes);
+        for (const s of snaps) state.snapshots[s.code] = s;
+        renderSidebar();
+        const evLists = await Promise.all(portCodes.map(c => fetchLiveAnnouncements(c, state.snapshots[c]?.name || c).catch(() => [])));
+        const merged = [];
+        const seen = new Set();
+        for (const list of evLists) {
+          for (const ev of list) { if (!seen.has(ev.id)) { seen.add(ev.id); merged.push(ev); } }
+        }
+        state.portfolioEvents = merged.sort((a, b) => b.date.localeCompare(a.date));
+        renderSidebar();
+        renderRadar();
+      } catch {}
+    }
+
+    // Wire UI Controls
+    document.getElementById('rangeBtns').innerHTML = Object.keys(RANGE_DAYS).map(k =>
+      `<button data-range="${k}" class="range-btn rounded px-2 py-1 text-xs font-medium ${k === state.range ? 'bg-sky-500/20 text-sky-400' : 'text-slate-400 hover:bg-slate-800'}">${k}</button>`
+    ).join('');
+    document.querySelectorAll('.range-btn').forEach(btn => btn.addEventListener('click', () => {
+      state.range = btn.dataset.range;
+      document.querySelectorAll('.range-btn').forEach(b => b.className = `range-btn rounded px-2 py-1 text-xs font-medium ${b.dataset.range === state.range ? 'bg-sky-500/20 text-sky-400' : 'text-slate-400 hover:bg-slate-800'}`);
+      if (state.charts.main && state.analysis) {
+        const tot = state.analysis.klines.length;
+        state.charts.main.timeScale().setVisibleLogicalRange({ from: Math.max(0, tot - RANGE_DAYS[state.range]), to: tot + 3 });
+      }
+    }));
+
+    document.querySelectorAll('.toggle-btn').forEach(btn => btn.addEventListener('click', () => {
+      const key = btn.dataset.toggle;
+      state.toggles[key] = !state.toggles[key];
+      btn.style.opacity = state.toggles[key] ? '1' : '0.35';
+      renderCharts();
+    }));
+
+    document.getElementById('subMacdBtn').onclick = () => { state.subInd = 'macd'; document.getElementById('subMacdBtn').className = 'rounded px-1.5 py-0.5 bg-slate-700 text-slate-100'; document.getElementById('subRsiBtn').className = 'rounded px-1.5 py-0.5 text-slate-400'; renderCharts(); };
+    document.getElementById('subRsiBtn').onclick = () => { state.subInd = 'rsi'; document.getElementById('subRsiBtn').className = 'rounded px-1.5 py-0.5 bg-slate-700 text-slate-100'; document.getElementById('subMacdBtn').className = 'rounded px-1.5 py-0.5 text-slate-400'; renderCharts(); };
+
+    document.getElementById('tabPortfolio').onclick = () => { state.sidebarTab = 'portfolio'; renderSidebar(); };
+    document.getElementById('tabWatchlist').onclick = () => { state.sidebarTab = 'watchlist'; renderSidebar(); };
+    document.getElementById('radarTabAll').onclick = () => { state.radarTab = 'radar'; document.getElementById('radarTabAll').className = 'rounded-lg px-3 py-1.5 text-xs font-semibold bg-sky-500/20 text-sky-400'; document.getElementById('radarTabCur').className = 'rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 hover:bg-slate-800'; renderRadar(); };
+    document.getElementById('radarTabCur').onclick = () => { state.radarTab = 'current'; document.getElementById('radarTabCur').className = 'rounded-lg px-3 py-1.5 text-xs font-semibold bg-sky-500/20 text-sky-400'; document.getElementById('radarTabAll').className = 'rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 hover:bg-slate-800'; renderRadar(); };
+    document.getElementById('categoryFilter').onchange = (e) => { state.catFilter = e.target.value; renderRadar(); };
+    document.querySelectorAll('.sent-btn').forEach(btn => btn.addEventListener('click', () => {
+      state.sentFilter = btn.dataset.sent;
+      document.querySelectorAll('.sent-btn').forEach(b => b.className = `sent-btn rounded px-2 py-0.5 ${b.dataset.sent === state.sentFilter ? 'bg-slate-700 text-slate-100' : 'text-slate-400'}`);
+      renderRadar();
+    }));
+
+    document.getElementById('toolTabAddon').onclick = () => {
+      document.getElementById('panelAddon').classList.remove('hidden'); document.getElementById('panelT0').classList.add('hidden');
+      document.getElementById('toolTabAddon').className = 'rounded-md py-2 text-xs font-semibold bg-slate-800 text-sky-400';
+      document.getElementById('toolTabT0').className = 'rounded-md py-2 text-xs font-semibold text-slate-400';
+    };
+    document.getElementById('toolTabT0').onclick = () => {
+      document.getElementById('panelT0').classList.remove('hidden'); document.getElementById('panelAddon').classList.add('hidden');
+      document.getElementById('toolTabT0').className = 'rounded-md py-2 text-xs font-semibold bg-slate-800 text-amber-400';
+      document.getElementById('toolTabAddon').className = 'rounded-md py-2 text-xs font-semibold text-slate-400';
+    };
+
+    document.getElementById('modeAmount').onclick = () => {
+      state.addonMode = 'amount';
+      document.getElementById('wrapBudget').classList.remove('hidden'); document.getElementById('wrapTarget').classList.add('hidden');
+      document.getElementById('modeAmount').className = 'rounded-md py-1 font-medium bg-sky-600 text-white';
+      document.getElementById('modeTarget').className = 'rounded-md py-1 font-medium text-slate-400';
+      recalcTools();
+    };
+    document.getElementById('modeTarget').onclick = () => {
+      state.addonMode = 'target';
+      document.getElementById('wrapTarget').classList.remove('hidden'); document.getElementById('wrapBudget').classList.add('hidden');
+      document.getElementById('modeTarget').className = 'rounded-md py-1 font-medium bg-sky-600 text-white';
+      document.getElementById('modeAmount').className = 'rounded-md py-1 font-medium text-slate-400';
+      recalcTools();
+    };
+
+    ['inpCost', 'inpShares', 'inpAddPrice', 'inpBudget', 'inpTargetCost', 'chkCostLines', 'inpT0Shares', 'inpCommBp', 'inpAtrMul', 'chkT0Lines'].forEach(id => {
+      document.getElementById(id).addEventListener('input', recalcTools);
+      document.getElementById(id).addEventListener('change', recalcTools);
+    });
+
+    document.getElementById('fillPriceBtn').onclick = () => {
+      if (state.analysis) { document.getElementById('inpAddPrice').value = state.analysis.snapshot.price.toFixed(2); recalcTools(); }
+    };
+
+    function applySimulatedPosition(newCost, newShares) {
+      if (!state.analysis || newCost <= 0 || newShares <= 0) return;
+      const pos = { code: state.analysis.code, name: state.analysis.name, costPrice: newCost, shares: newShares };
+      const idx = state.portfolio.findIndex(p => p.code === pos.code);
+      if (idx >= 0) state.portfolio[idx] = pos; else state.portfolio.unshift(pos);
+      if (!state.watchlist.some(w => w.code === pos.code)) state.watchlist.unshift({ code: pos.code, name: pos.name });
+      writeLS(STORAGE.PORTFOLIO, state.portfolio);
+      writeLS(STORAGE.WATCHLIST, state.watchlist);
+      document.getElementById('inpCost').value = newCost.toFixed(2);
+      document.getElementById('inpShares').value = newShares;
+      renderSidebar();
+      recalcTools();
+      refreshBatchData();
+      showToast(`已更新 ${pos.name} 持仓：成本 ¥${newCost.toFixed(2)} · ${newShares}股`);
+    }
+
+    document.getElementById('savePosBtn').onclick = () => {
+      if (!state.analysis) return;
+      const costPrice = parseFloat(document.getElementById('inpCost').value);
+      const shares = parseInt(document.getElementById('inpShares').value, 10);
+      if (costPrice > 0 && shares > 0) {
+        applySimulatedPosition(Number(costPrice.toFixed(2)), shares);
+      }
+    };
+
+    document.getElementById('searchInput').addEventListener('keydown', async (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const q = e.target.value.trim();
+      if (!q) return;
+      const items = await searchLiveStocks(q).catch(() => []);
+      const pick = items[0] || (/^\d{6}$/.test(q) ? { code: normalizeCode(q), name: normalizeCode(q) } : null);
+      if (pick) {
+        if (!state.watchlist.some(w => w.code === pick.code)) {
+          state.watchlist.unshift({ code: pick.code, name: pick.name });
+          writeLS(STORAGE.WATCHLIST, state.watchlist);
+        }
+        document.getElementById('searchDropdown').classList.add('hidden');
+        document.getElementById('searchInput').value = '';
+        selectStock(pick.code);
+      }
+    });
+
+    let searchTimer;
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      clearTimeout(searchTimer);
+      const q = e.target.value.trim();
+      const dd = document.getElementById('searchDropdown');
+      if (!q) { dd.classList.add('hidden'); return; }
+      searchTimer = setTimeout(async () => {
+        const items = await searchLiveStocks(q).catch(() => []);
+        dd.classList.remove('hidden');
+        dd.innerHTML = items.length ? items.map(it => `
+          <div class="flex items-center justify-between border-b border-slate-800 px-3 py-2 hover:bg-slate-800/70">
+            <button data-pick="${it.code}" data-name="${it.name}" class="pick-stock flex-1 text-left">
+              <div class="text-xs font-medium">${it.name}</div>
+              <div class="text-[11px] text-slate-400 tabular-nums">${it.code}</div>
+            </button>
+            <button data-addpos="${it.code}" data-name="${it.name}" class="add-pos rounded bg-sky-500/15 px-2 py-1 text-[11px] text-sky-400">+ 记持仓</button>
+          </div>`).join('') : '<div class="p-3 text-center text-xs text-slate-400">未找到匹配 A 股</div>';
+        dd.querySelectorAll('.pick-stock').forEach(b => b.onclick = () => {
+          if (!state.watchlist.some(w => w.code === b.dataset.pick)) {
+            state.watchlist.unshift({ code: b.dataset.pick, name: b.dataset.name });
+            writeLS(STORAGE.WATCHLIST, state.watchlist);
+          }
+          dd.classList.add('hidden'); document.getElementById('searchInput').value = '';
+          selectStock(b.dataset.pick);
+        });
+        dd.querySelectorAll('.add-pos').forEach(b => b.onclick = () => {
+          dd.classList.add('hidden'); document.getElementById('searchInput').value = '';
+          openPosModal(b.dataset.addpos, b.dataset.name);
+        });
+      }, 220);
+    });
+
+    const closeModal = () => document.getElementById('posModal').classList.add('hidden');
+    document.getElementById('closeModalBtn').onclick = closeModal;
+    document.getElementById('cancelModalBtn').onclick = closeModal;
+    document.getElementById('deletePosModalBtn').onclick = () => {
+      if (!state.modalTarget) return;
+      state.portfolio = state.portfolio.filter(p => p.code !== state.modalTarget.code);
+      writeLS(STORAGE.PORTFOLIO, state.portfolio);
+      closeModal(); renderSidebar(); refreshBatchData();
+    };
+    document.getElementById('posForm').onsubmit = (e) => {
+      e.preventDefault();
+      if (!state.modalTarget) return;
+      const costPrice = parseFloat(document.getElementById('modalCost').value);
+      const shares = parseInt(document.getElementById('modalShares').value, 10);
+      const pos = { code: state.modalTarget.code, name: state.modalTarget.name, costPrice, shares };
+      const idx = state.portfolio.findIndex(p => p.code === pos.code);
+      if (idx >= 0) state.portfolio[idx] = pos; else state.portfolio.unshift(pos);
+      if (!state.watchlist.some(w => w.code === pos.code)) state.watchlist.unshift({ code: pos.code, name: pos.name });
+      writeLS(STORAGE.PORTFOLIO, state.portfolio); writeLS(STORAGE.WATCHLIST, state.watchlist);
+      closeModal(); renderSidebar(); refreshBatchData();
+      selectStock(pos.code);
+      showToast(`已保存 ${pos.name} 持仓并切换联动图表`);
+    };
+
+    document.getElementById('refreshBtn').onclick = () => { selectStock(state.selectedCode); refreshBatchData(); };
+    window.addEventListener('resize', () => {
+      if (state.charts.main) state.charts.main.applyOptions({ width: document.getElementById('mainChart').clientWidth });
+      if (state.charts.sub) state.charts.sub.applyOptions({ width: document.getElementById('subChart').clientWidth });
+    });
+
+    // Auto-refresh quotes every 30s
+    setInterval(() => refreshBatchData(), 30000);
+    (async () => {
+      await refreshBatchData();
+      await selectStock(state.selectedCode);
+    })();
+  </script>
+</body>
+</html>
